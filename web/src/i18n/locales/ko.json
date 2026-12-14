@@ -3,6 +3,8 @@
   "app.subtitle": "링 게임 핸드 히스토리를 내 컴퓨터에서 직접 분석",
 
   "header.language": "언어",
+  "header.devBuild": "개발 빌드",
+  "header.commit": "이 페이지를 빌드한 커밋",
 
   "guide.title": "1. 포커룰루에서 핸드 내보내기",
   "guide.step.login": "PC 브라우저로 pokerlulu.com에 로그인하세요.",

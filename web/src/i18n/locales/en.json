@@ -3,6 +3,8 @@
   "app.subtitle": "Ring game hand history, rebuilt locally",
 
   "header.language": "Language",
+  "header.devBuild": "dev build",
+  "header.commit": "The commit this page was built from",
 
   "guide.title": "1. Export your hands from Pokerlulu",
   "guide.step.login": "Log in at pokerlulu.com in a desktop browser.",
