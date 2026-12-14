@@ -1,8 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import { LANGUAGES } from '../i18n'
+import { buildVersion } from '../utils/version'
 
 export function Header() {
   const { t, i18n } = useTranslation()
+  const version = buildVersion(__GIT_HASH__, __GIT_TIMESTAMP__)
   return (
     <header className="header">
       <div className="header-content">
@@ -22,7 +24,15 @@ export function Header() {
             </option>
           ))}
         </select>
-        <span className="version">v{__APP_VERSION__}</span>
+        <span className="version">
+          {version ? (
+            <a href={version.url} target="_blank" rel="noopener noreferrer" title={t('header.commit')}>
+              {version.text}
+            </a>
+          ) : (
+            t('header.devBuild')
+          )}
+        </span>
       </div>
     </header>
   )

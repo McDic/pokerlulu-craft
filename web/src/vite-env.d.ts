@@ -1,7 +1,9 @@
 /// <reference types="vite/client" />
 
-/** `version` from package.json, injected at build time. */
-declare const __APP_VERSION__: string
+/** The commit the app was built from (short hash), or 'unknown'; injected at build time. */
+declare const __GIT_HASH__: string
+/** That commit's time, in Unix seconds; 0 when unknown. */
+declare const __GIT_TIMESTAMP__: number
 
 /** The exporter script as a bookmarklet, minified at build time (see plugins/exporterBookmarklet.ts). */
 declare module 'virtual:exporter-bookmarklet' {

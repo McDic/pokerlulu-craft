@@ -43,6 +43,13 @@
   padding: 0.2rem 0.5rem;
   background: #1d1d1d;
   border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.header .version a {
+  color: inherit;
+}
+.header .version a:hover {
+  color: #aaa;
 }
 .language-select {
   color: #aaa;
