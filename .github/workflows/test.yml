@@ -1,9 +1,10 @@
 name: Test
 
 on:
+  # Changes reach `main` through pull requests, which are tested as such. Testing every branch push
+  # as well ran each PR's checks twice.
   push:
-    branches: ['**']
-    tags-ignore: ['**']
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
