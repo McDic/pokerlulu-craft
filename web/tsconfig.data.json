@@ -1,0 +1,12 @@
+{
+  // Suites that read local files need Node's types, which the app does not get: the real-export
+  // suites (*.data.test.ts) and those loading the built WebAssembly (*.node.test.ts). Kept in the
+  // build graph anyway: excluded entirely, they once went stale unnoticed.
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.data.tsbuildinfo",
+    "types": ["vite/client", "node"]
+  },
+  "include": ["src/**/*.data.test.ts", "src/**/*.node.test.ts"],
+  "exclude": []
+}

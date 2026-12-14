@@ -1,0 +1,410 @@
+.app {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 1rem 2rem 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+@media (max-width: 640px) {
+  .app {
+    padding: 0.75rem 1rem 1.5rem;
+  }
+}
+
+/* Header */
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #333;
+}
+.header-content h1 {
+  font-size: 1.6rem;
+  margin: 0;
+  color: #fff;
+}
+.header-content .subtitle {
+  color: #888;
+  font-size: 0.875rem;
+}
+.header-links {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.header .version {
+  color: #666;
+  font-size: 0.75rem;
+  padding: 0.2rem 0.5rem;
+  background: #1d1d1d;
+  border-radius: 4px;
+}
+.language-select {
+  color: #aaa;
+  font-size: 0.875rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid #444;
+  border-radius: 4px;
+  background: transparent;
+  font-family: inherit;
+}
+.language-select option {
+  background: #222;
+  color: #ddd;
+}
+
+/* Panels */
+.panel {
+  background: #1b1b1b;
+  border: 1px solid #303030;
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+}
+.panel h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.75rem;
+  color: #eee;
+}
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: space-between;
+  align-items: center;
+}
+.panel-head h2 {
+  margin: 0;
+}
+details.panel > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #eee;
+}
+details.panel[open] > summary {
+  margin-bottom: 0.75rem;
+}
+.note {
+  color: #999;
+  font-size: 0.85rem;
+  margin: 0.5rem 0 0;
+}
+.muted {
+  color: #888;
+}
+
+/* Exporter guide */
+.guide ol {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+  color: #ccc;
+}
+.guide li {
+  margin: 0.2rem 0;
+}
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+/* The exporter bookmarklet: a link styled as a button, meant to be dragged, not clicked. */
+.bookmarklet {
+  display: inline-block;
+  padding: 0.55rem 1.25rem;
+  background: #4a51d8;
+  color: #fff;
+  border-radius: 6px;
+  font-weight: 500;
+  cursor: grab;
+}
+.bookmarklet:hover {
+  background: #5a61e8;
+  color: #fff;
+}
+.bookmarklet:active {
+  cursor: grabbing;
+}
+.note.warn {
+  color: #fcd34d;
+}
+.guide .source ol {
+  margin-top: 0.5rem;
+}
+.guide .source summary {
+  cursor: pointer;
+  color: #999;
+  font-size: 0.85rem;
+  margin-top: 0.75rem;
+}
+.guide pre {
+  max-height: 320px;
+  overflow: auto;
+  background: #111;
+  border: 1px solid #2a2a2a;
+  border-radius: 6px;
+  padding: 0.75rem;
+  font-size: 0.75rem;
+  color: #bbb;
+}
+
+/* Loader */
+.upload-zone {
+  border: 2px dashed #444;
+  border-radius: 10px;
+  padding: 1.75rem 1rem;
+  text-align: center;
+  transition: all 0.2s ease;
+}
+.upload-zone.drag-over {
+  border-color: #7c83ff;
+  background: rgba(124, 131, 255, 0.08);
+}
+.upload-zone.loading {
+  border-style: solid;
+}
+.upload-zone input[type='file'] {
+  display: none;
+}
+.upload-primary {
+  font-size: 1.05rem;
+  color: #ddd;
+  margin: 0 0 0.25rem;
+}
+.upload-secondary {
+  color: #888;
+  font-size: 0.85rem;
+  margin: 0 0 1rem;
+}
+.file-button {
+  display: inline-block;
+  padding: 0.55rem 1.5rem;
+  background: #4a51d8;
+  color: #fff;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 500;
+}
+.file-button:hover {
+  background: #5a61e8;
+}
+.stats-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  color: #ccc;
+  font-size: 0.9rem;
+}
+.stats-bar .spacer {
+  flex: 1;
+}
+
+/* Import report */
+.badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: #333;
+  color: #ccc;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.badge.warn {
+  background: #5a4413;
+  color: #fcd34d;
+}
+.file-list,
+.warning-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  color: #ccc;
+  font-size: 0.875rem;
+}
+.warning-list > li {
+  margin-bottom: 0.5rem;
+}
+.examples {
+  padding-left: 1rem;
+  color: #999;
+}
+.examples code,
+.file-list code {
+  font-size: 0.8rem;
+  word-break: break-all;
+}
+
+/* Headline stats */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.75rem;
+}
+.stat-card {
+  min-width: 0;
+  background: #222;
+  border: 1px solid #2f2f2f;
+  border-radius: 8px;
+  padding: 0.75rem 0.9rem;
+}
+.stat-label {
+  color: #999;
+  font-size: 0.8rem;
+}
+.stat-value {
+  font-size: 1.45rem;
+  font-weight: 600;
+  color: #eee;
+  overflow-wrap: anywhere;
+}
+.stat-exact {
+  color: #bbb;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.stat-value.positive {
+  color: #4ade80;
+}
+.stat-value.negative {
+  color: #f87171;
+}
+.stat-value.small {
+  font-size: 1rem;
+  padding: 0.3rem 0;
+}
+.stat-group {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #aaa;
+  margin: 1.75rem 0 0.5rem;
+}
+.stat-group:first-of-type {
+  margin-top: 0;
+}
+.stat-sub {
+  color: #888;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Chart controls */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.segmented {
+  display: inline-flex;
+  /* A long row of options wraps on a phone instead of running off the screen. */
+  flex-wrap: wrap;
+  max-width: 100%;
+  border: 1px solid #444;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.segmented button {
+  border: none;
+  white-space: nowrap;
+  border-radius: 0;
+  background: transparent;
+  color: #aaa;
+}
+.segmented button.active {
+  background: #4a51d8;
+  color: #fff;
+}
+.chart-caption {
+  color: #999;
+  font-size: 0.85rem;
+  margin: 0.5rem 0;
+}
+
+/* Table view under a chart: the same numbers, readable without hovering */
+.table-view > summary {
+  cursor: pointer;
+  color: #aaa;
+  font-size: 0.85rem;
+}
+.table-scroll {
+  overflow-x: auto;
+  margin-top: 0.5rem;
+}
+.data-table {
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.data-table th,
+.data-table td {
+  padding: 0.3rem 0.75rem;
+  border-bottom: 1px solid #2c2c2a;
+  text-align: right;
+}
+.data-table th:first-child {
+  text-align: left;
+}
+.data-table thead th {
+  color: #aaa;
+  font-weight: 500;
+}
+
+/* Preflop section */
+.panel-head.subhead {
+  margin-top: 1.5rem;
+}
+/* A subheading beside its controls (the preflop grid's). Not every h3: the headline's group
+   titles keep their own spacing. */
+.panel-head h3 {
+  font-size: 1rem;
+  margin: 0;
+  color: #eee;
+}
+.data-table tfoot th,
+.data-table tfoot td {
+  border-top: 1px solid #444;
+  border-bottom: none;
+  font-weight: 600;
+}
+.rate-cell small {
+  display: block;
+  color: #888;
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+/* Square cells: as tall as it is wide plus the colour bar beneath, up to a laptop screen's height. */
+.range-grid {
+  width: 100%;
+  max-width: 600px;
+  aspect-ratio: 600 / 668;
+}
+.range-table td {
+  text-align: left;
+}
+
+.footer {
+  color: #666;
+  font-size: 0.8rem;
+  text-align: center;
+  padding-top: 0.5rem;
+}
+
+.error-boundary {
+  background: #2a1515;
+  border: 1px solid #5a2a2a;
+  border-radius: 8px;
+  padding: 1rem;
+  color: #fca5a5;
+}
+.rake-rule {
+  margin: 0.25rem 0 0.75rem;
+}
+.rake-rule p {
+  max-width: 72ch;
+}

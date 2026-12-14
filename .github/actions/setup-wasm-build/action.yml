@@ -1,0 +1,27 @@
+# Everything scripts/build-wasm.sh needs, shared by test.yml and deploy.yml so that what ships is
+# built by the same toolchain the tests ran with (the same arrangement as Pokercraft Local's).
+# Callers must check out the repository, with submodules, first.
+
+name: Setup WASM build toolchain
+description: Rust with the wasm32 target, a Cargo cache, and a pinned prebuilt wasm-pack.
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Rust
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        targets: wasm32-unknown-unknown
+
+    - name: Cache Rust build
+      uses: Swatinem/rust-cache@v2
+      with:
+        workspaces: "crates/equity -> target"
+        shared-key: "wasm-build"
+
+    # Prebuilt and checksum-verified, and pinned so the module that ships is built by the
+    # wasm-pack the tests ran with. Same tool and version as Pokercraft Local.
+    - name: Install wasm-pack
+      uses: taiki-e/install-action@v2
+      with:
+        tool: wasm-pack@0.15.0

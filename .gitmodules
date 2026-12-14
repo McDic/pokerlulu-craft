@@ -1,0 +1,3 @@
+[submodule "external/pokercraft-local"]
+	path = external/pokercraft-local
+	url = https://github.com/McDic/pokercraft-local.git

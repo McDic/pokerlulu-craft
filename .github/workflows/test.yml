@@ -1,0 +1,55 @@
+name: Test
+
+on:
+  push:
+    branches: ['**']
+    tags-ignore: ['**']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Pokercraft Local (external/pokercraft-local) provides the poker core for all-in equity.
+          submodules: true
+
+      - name: Setup WASM build toolchain
+        uses: ./.github/actions/setup-wasm-build
+
+      - name: Test the equity crate
+        working-directory: crates/equity
+        run: cargo test --release
+
+      # The web typecheck and tests import the generated module, so it is built first.
+      - name: Build WASM
+        run: ./scripts/build-wasm.sh
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Lint
+        working-directory: web
+        run: npm run lint
+
+      # i18n keys are checked by the type system, so a mistyped key fails here, not in the deploy.
+      - name: Typecheck
+        working-directory: web
+        run: npx tsc -b
+
+      - name: Run tests
+        working-directory: web
+        run: npm test
+
+      - name: Check the exporter parses
+        run: node --check collector/pokerlulu-export.js
