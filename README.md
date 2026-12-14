@@ -7,6 +7,8 @@ Every number is rebuilt from individual hands: each pot is settled seat by seat 
 the stacks Pokerlulu recorded. Rake is shown, not hidden. Everything runs in your browser; your
 hands are never uploaded.
 
+**Open it at <https://lulucraft.mcdic.net>.**
+
 ## Features (v1)
 
 - **Exporter** that downloads your ring-game hands, including every hand's full action log: a
@@ -41,8 +43,8 @@ Pokerlulu has no download button for hand history, so this project ships an expo
 your own logged-in Pokerlulu tab.
 
 1. Log in at <https://pokerlulu.com> on a desktop browser.
-2. In the web app, drag the **Pokerlulu Craft export** button to your bookmarks bar. You only do
-   this once; Ctrl+Shift+B shows the bar if it is hidden.
+2. In [the web app](https://lulucraft.mcdic.net), drag the **Pokerlulu Craft export** button to
+   your bookmarks bar. You only do this once; Ctrl+Shift+B shows the bar if it is hidden.
 3. On pokerlulu.com, click that bookmark. A progress panel appears.
 4. When it says Done, `pokerlulu-ring_<first>_<last>_<time>.json` is downloaded.
 
@@ -66,8 +68,8 @@ site changes.
 
 ## 2. Analyze
 
-Open the web app, drop your export (and archive) files in, and read the results. To run it locally
-(needs Node 24, and Rust with the `wasm32-unknown-unknown` target and
+Open [the web app](https://lulucraft.mcdic.net), drop your export (and archive) files in, and read
+the results. To run it locally (needs Node 24, and Rust with the `wasm32-unknown-unknown` target and
 [wasm-pack](https://rustwasm.github.io/wasm-pack/installer/) for the equity module):
 
 ```bash
