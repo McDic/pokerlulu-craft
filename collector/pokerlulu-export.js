@@ -62,9 +62,11 @@
     resetCache: false,
   }
 
-  const COLLECTOR_VERSION = '0.2.1'
+  const COLLECTOR_VERSION = '0.2.2'
   const RELAY = '/next/api/q'
   const MAX_ATTEMPTS = 5
+  /** A request with no answer by then is given up and tried again, like a network error. */
+  const REQUEST_TIMEOUT_MS = 30 * 1000
   /** A rate limit longer than this ends the run (saving what is done) instead of waiting it out. */
   const MAX_PAUSE_MS = 10 * 60 * 1000
 
@@ -81,6 +83,10 @@
   }
   const control = { running: true, stopRequested: false }
   window.__pokerluluCraft = control
+  // Proof in the console that the script ran at all, whatever happens to the panel.
+  console.info('[Pokerlulu Craft] exporter v' + COLLECTOR_VERSION + ' started')
+  /** The request in flight, so "Stop & save" does not have to wait for it. */
+  let inflight = null
 
   // ---------------------------------------------------------------------------------------------
   // Progress panel (DOM APIs + textContent only; nothing from the network is parsed as HTML)
@@ -120,6 +126,7 @@
     control.stopRequested = true
     stopButton.disabled = true
     stopButton.textContent = 'Stopping…'
+    if (inflight) inflight.abort()
   }
   panel.append(title, status, stopButton)
   document.body.appendChild(panel)
@@ -304,6 +311,11 @@
       await limiter.pace()
       if (control.stopRequested) throw new FetchError(path, null, 'Stopped')
 
+      // Timed out (or stopped) by aborting: the body read below is covered too.
+      const request = new AbortController()
+      inflight = request
+      const timer = setTimeout(() => request.abort(), REQUEST_TIMEOUT_MS)
+      const timedOut = () => request.signal.aborted && !control.stopRequested
       let res
       try {
         res = await fetch(RELAY + path, {
@@ -312,9 +324,14 @@
           // Ask the relay to pass the API's response through untouched, exactly as Pokerlulu's
           // own pages do. The relay's other mode returns bodies that do not parse for day payloads.
           headers: { Accept: 'application/json', 'x-lulu-relay': 'raw' },
+          signal: request.signal,
         })
       } catch (e) {
-        lastError = new FetchError(path, 0, String(e && e.message ? e.message : e))
+        clearTimeout(timer)
+        const message = timedOut()
+          ? 'No answer within ' + REQUEST_TIMEOUT_MS / 1000 + ' s'
+          : String(e && e.message ? e.message : e)
+        lastError = new FetchError(path, 0, message)
         attempt++
         await interruptibleSleep(Math.min(30000, 1000 * 2 ** attempt))
         continue
@@ -333,6 +350,8 @@
           parsed = false
         }
       }
+      clearTimeout(timer)
+      inflight = null
 
       // Rate limited: either on the status line or inside the API envelope.
       const envelopeStatus =
@@ -582,14 +601,21 @@
   // ---------------------------------------------------------------------------------------------
   control.running = false
 
-  if (days.length === 0 && (failures.length === 0 || isAuthError(abortReason))) {
+  // Nothing to save: say why, and never download an empty file.
+  if (days.length === 0) {
     const why = isAuthError(abortReason)
-      ? 'You do not seem to be logged in (' + abortReason.message + ').'
+      ? 'You do not seem to be logged in to pokerlulu.com (' + abortReason.message + '). ' +
+        'Log in, then run the exporter again.'
       : abortReason
-        ? 'Error: ' + abortReason.message
-        : 'Nothing to save.'
+        ? 'Nothing was saved: ' + abortReason.message + '.'
+        : dayList.length === 0
+          ? 'Pokerlulu lists no ring-game hands for this account. It keeps them for 30 days; ' +
+            'if you have played ring games since then, check that you are logged in.'
+          : 'Nothing was saved: no day could be downloaded (see the console).'
     finishPanel(why)
     console.warn('[Pokerlulu Craft]', why, failures)
+    // The page's own pop-ups (a login dialog, say) can cover the panel; an alert they cannot.
+    if (!control.stopRequested) alert('Pokerlulu Craft: ' + why)
     return
   }
 

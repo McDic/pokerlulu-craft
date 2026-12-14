@@ -38,20 +38,37 @@ const RELAY: Record<string, unknown> = {
   '/next/api/q/user/hands/ring/log/b': log('b'),
 }
 
-/** Runs exporter code as a page on `hostname` would, and returns what it fetched and saved. */
-async function runExporter(code: string, hostname: string) {
+/** The fake relay: what it answers for each path, in the API's own `{ statusCode, data }` envelope. */
+function relayReply(path: string): Promise<Response> {
+  const found = path in RELAY
+  return Promise.resolve(
+    new Response(JSON.stringify(found ? { statusCode: 200, data: RELAY[path] } : { statusCode: 404, message: 'Not found' }), {
+      status: found ? 200 : 404,
+      headers: { 'content-type': 'application/json' },
+    })
+  )
+}
+
+/**
+ * Runs exporter code as a page on `hostname` would, against `reply` (the fake relay by default),
+ * until it has finished; returns what it fetched and saved, and what it said.
+ */
+async function runExporter(code: string, hostname: string, reply: (path: string) => Promise<Response> = relayReply) {
   const requested: string[] = []
   const saved: Array<{ name: string; blob: Blob }> = []
   let pending: Blob | null = null
   vi.useFakeTimers()
   vi.stubGlobal('alert', vi.fn())
-  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+  vi.spyOn(console, 'info').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  vi.spyOn(console, 'log').mockImplementation(() => {})
+  vi.stubGlobal('fetch', vi.fn((path: string, init?: RequestInit) => {
     requested.push(path)
     expect((init?.headers as Record<string, string>)['x-lulu-relay']).toBe('raw')
-    const found = path in RELAY
-    return new Response(JSON.stringify(found ? { statusCode: 200, data: RELAY[path] } : { statusCode: 404, message: 'Not found' }), {
-      status: found ? 200 : 404,
-      headers: { 'content-type': 'application/json' },
+    // As a browser does: an aborted request fails, however long the server would have taken.
+    return new Promise<Response>((resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')))
+      reply(path).then(resolve, reject)
     })
   }))
   vi.stubGlobal('URL', Object.assign(URL, {
@@ -68,12 +85,14 @@ async function runExporter(code: string, hostname: string) {
   // `location` is a parameter, so the code sees the host we choose. A bookmarklet's code runs as
   // a script in the page, which is what a function body is closest to.
   new Function('location', code)({ hostname })
-  // Requests are spaced ~1.5 s apart; let the fake clock run until the file is saved.
-  for (let i = 0; i < 60 && saved.length === 0 && hostname.endsWith('pokerlulu.com'); i++) {
+  // Requests are spaced ~1.5 s apart, and retries back off; let the fake clock run until it is done.
+  const control = () => (window as { __pokerluluCraft?: { running: boolean } }).__pokerluluCraft
+  for (let i = 0; i < 1_200 && control()?.running; i++) {
     await vi.advanceTimersByTimeAsync(1_000)
   }
   click.mockRestore()
-  return { requested, saved, alert: vi.mocked(alert) }
+  const panel = document.body.textContent ?? ''
+  return { requested, saved, alert: vi.mocked(alert), panel, finished: control()?.running === false }
 }
 
 afterEach(() => {
@@ -119,6 +138,53 @@ describe('exporter bookmarklet', () => {
     const converted = convertStore(file.store)
     expect(converted.hands.map(h => h.id)).toEqual(['a', 'b'])
     expect(converted.warnings).toEqual([])
+  })
+})
+
+describe('exporter, when it cannot read any hands', () => {
+  const json = (body: unknown, status = 200) => () =>
+    Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }))
+
+  // What Pokerlulu answers a logged-out browser is unknown, so every plausible answer is covered.
+  it.each([
+    ['a 401', json({ statusCode: 401, message: 'Unauthorized' }, 401), 'You do not seem to be logged in to pokerlulu.com (Unauthorized)'],
+    ['a relay error', json({ ok: false, error: { status: 401, message: 'login required' } }), 'You do not seem to be logged in to pokerlulu.com (login required)'],
+    ['a login page', () => Promise.resolve(new Response('<html>login</html>', { headers: { 'content-type': 'text/html' } })), 'You do not seem to be logged in to pokerlulu.com'],
+    ['an empty list of days', json({ statusCode: 200, data: [] }), 'Pokerlulu lists no ring-game hands for this account'],
+    ['no data at all', json({ statusCode: 200, data: null }), 'Pokerlulu lists no ring-game hands for this account'],
+  ])('says so, in the panel and in an alert, on %s', async (_, reply, message) => {
+    const { saved, alert, panel, finished } = await runExporter(exporterSource, 'pokerlulu.com', reply)
+    expect(finished).toBe(true)
+    expect(saved).toEqual([])
+    expect(alert).toHaveBeenCalledOnce()
+    expect(alert.mock.calls[0][0]).toContain(message)
+    expect(panel).toContain(message)
+  })
+
+  it('gives up on a request that never answers, instead of waiting forever', async () => {
+    const { saved, alert, requested, finished } = await runExporter(exporterSource, 'pokerlulu.com', () => new Promise(() => {}))
+    expect(finished).toBe(true)
+    expect(saved).toEqual([])
+    // Tried MAX_ATTEMPTS times, each cut off after 30 s.
+    expect(requested).toHaveLength(5)
+    expect(alert.mock.calls[0][0]).toContain('Nothing was saved: No answer within 30 s')
+  })
+
+  it('stops at once on "Stop & save", without an alert', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('alert', vi.fn())
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.stubGlobal('fetch', vi.fn((_: string, init?: RequestInit) =>
+      new Promise((__, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))))
+    ))
+    new Function('location', exporterSource)({ hostname: 'pokerlulu.com' })
+    await vi.advanceTimersByTimeAsync(1_000)
+    fireEvent.click(screen.getByText('Stop & save'))
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect((window as { __pokerluluCraft?: { running: boolean } }).__pokerluluCraft?.running).toBe(false)
+    expect(document.body.textContent).toContain('Nothing was saved: Stopped.')
+    expect(vi.mocked(alert)).not.toHaveBeenCalled()
   })
 })
 
