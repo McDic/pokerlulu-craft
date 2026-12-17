@@ -51,13 +51,25 @@ export interface LoadResult {
 
 const utf8 = new TextDecoder('utf-8', { fatal: true })
 
+/** Appends one by one: spreading a long list into `push` overflows the argument limit. */
+function append<T>(target: T[], items: readonly T[]): void {
+  for (const item of items) target.push(item)
+}
+
+/** Reads every file. One that cannot be read is reported and the rest still load. */
 export async function loadFiles(files: readonly File[]): Promise<LoadResult> {
   const out: LoadResult = { entries: [], files: [], warnings: [] }
   for (const file of files) {
-    const result = await loadBytes(file.name, new Uint8Array(await file.arrayBuffer()))
-    out.entries.push(...result.entries)
-    out.files.push(...result.files)
-    out.warnings.push(...result.warnings)
+    let result: LoadResult
+    try {
+      // A folder dragged in, or a file moved since it was picked, fails here.
+      result = await loadBytes(file.name, new Uint8Array(await file.arrayBuffer()))
+    } catch (error) {
+      result = unreadable(file.name, error instanceof Error && error.message ? `could not be read: ${error.message}` : 'could not be read')
+    }
+    append(out.entries, result.entries)
+    append(out.files, result.files)
+    append(out.warnings, result.warnings)
   }
   return out
 }
@@ -94,17 +106,24 @@ export async function loadBytes(name: string, bytes: Uint8Array): Promise<LoadRe
     const base = entry.name.split('/').pop() ?? entry.name
     // macOS adds `__MACOSX/._name` copies of every file when it zips a folder.
     if (entry.dir || !/\.txt$/i.test(base) || base.startsWith('._')) continue
+    let raw: Uint8Array
+    try {
+      raw = await entry.async('uint8array')
+    } catch {
+      out.warnings.push({ code: 'fileUnreadable', file: `${name} › ${base}`, detail: 'damaged in the zip' })
+      continue
+    }
     let text: string
     try {
-      text = utf8.decode(await entry.async('uint8array'))
+      text = utf8.decode(raw)
     } catch {
       out.warnings.push({ code: 'fileUnreadable', file: `${name} › ${base}`, detail: 'not UTF-8 text' })
       continue
     }
     texts++
     const result = loadText(base, text)
-    out.entries.push(...result.entries)
-    out.warnings.push(...result.warnings)
+    append(out.entries, result.entries)
+    append(out.warnings, result.warnings)
   }
   if (out.entries.length === 0) return unreadable(name, 'no Pokerlulu hands in it', out.warnings)
   out.files.push({ name, kind: 'zip', texts, hands: out.entries.length })

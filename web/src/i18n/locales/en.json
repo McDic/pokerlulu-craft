@@ -16,7 +16,7 @@
   "loader.clear": "Clear",
 
   "report.title": "Import report",
-  "report.warningCount": "{{count}} warnings",
+  "report.warningCount": "warnings: {{count}}",
   "report.hands": "text files: {{files}}, hands: {{hands}}",
   "report.kind.zip": "Pokerlulu zip",
   "report.kind.text": "text file",
@@ -24,7 +24,6 @@
   "report.heroes": "Hands dealt to you, by name: {{names}}.",
   "report.hero": "{{name}} ({{hands}})",
   "report.excluded.twoMaxTable": "Hands left out from 2-max tables: {{hands}}. Two-handed pots at bigger tables still count.",
-  "report.excluded.otherGame": "Hands left out, of a game other than no-limit hold'em: {{hands}}. This page has not been checked against other games.",
   "report.noWarnings": "Every hand was read and passed the consistency checks.",
 
   "warning.fileUnreadable": "File could not be read",

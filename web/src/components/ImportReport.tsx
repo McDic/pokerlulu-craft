@@ -20,9 +20,12 @@ const KIND_KEYS: Record<FileKind, TranslationKey> = {
   unreadable: 'report.kind.unreadable',
 }
 
-const EXCLUSION_KEYS: Record<Exclusion, TranslationKey> = {
+/**
+ * A note for each exclusion that has no warning of its own. Other games are listed among the
+ * warnings, with the game each hand names, so they need no note.
+ */
+const EXCLUSION_KEYS: Partial<Record<Exclusion, TranslationKey>> = {
   twoMaxTable: 'report.excluded.twoMaxTable',
-  otherGame: 'report.excluded.otherGame',
 }
 
 interface ImportReportProps {
@@ -37,7 +40,10 @@ export function ImportReport({ files, warnings, excluded, heroes }: ImportReport
   const int = new Intl.NumberFormat(i18n.resolvedLanguage ?? 'en')
   if (files.length === 0) return null
   const groups = groupWarnings(warnings)
-  const left = (Object.keys(excluded) as Exclusion[]).filter(k => excluded[k] > 0)
+  const notes = (Object.keys(excluded) as Exclusion[]).flatMap(k => {
+    const key = EXCLUSION_KEYS[k]
+    return key && excluded[k] > 0 ? [{ k, key }] : []
+  })
 
   return (
     <details className="panel report" open={groups.length > 0}>
@@ -63,9 +69,9 @@ export function ImportReport({ files, warnings, excluded, heroes }: ImportReport
           })}
         </p>
       )}
-      {left.map(k => (
+      {notes.map(({ k, key }) => (
         <p key={k} className="note">
-          {t(EXCLUSION_KEYS[k], { hands: int.format(excluded[k]) })}
+          {t(key, { hands: int.format(excluded[k]) })}
         </p>
       ))}
       {groups.length === 0 ? (

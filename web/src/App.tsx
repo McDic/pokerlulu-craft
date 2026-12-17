@@ -21,6 +21,19 @@ const Preflop = lazy(() => import('./components/Preflop').then(m => ({ default: 
 
 const NO_ENTRIES: ReadonlyMap<string, HandEntry> = new Map()
 
+/** `prev` plus the items of `next` it does not already hold, compared by content. */
+function addNew<T>(prev: readonly T[], next: readonly T[]): T[] {
+  const seen = new Set(prev.map(x => JSON.stringify(x)))
+  const out = [...prev]
+  for (const item of next) {
+    const key = JSON.stringify(item)
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(item)
+  }
+  return out
+}
+
 function App() {
   const { t } = useTranslation()
   // Every hand read so far, by id. Everything shown is worked out from it.
@@ -37,8 +50,9 @@ function App() {
         const result = await loadFiles(list)
         const merged = mergeEntries(entries, result.entries)
         setEntries(merged.entries)
-        setFiles(prev => [...prev, ...result.files])
-        setFileWarnings(prev => [...prev, ...result.warnings, ...merged.warnings])
+        // Hands are merged by id; a file dropped again must not list itself or its warnings twice.
+        setFiles(prev => addNew(prev, result.files))
+        setFileWarnings(prev => addNew(prev, [...result.warnings, ...merged.warnings]))
         setLastImport({ added: merged.added, duplicates: merged.duplicates })
       } finally {
         setBusy(false)

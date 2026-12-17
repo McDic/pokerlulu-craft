@@ -1,6 +1,6 @@
 import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
-import { loadBytes } from './loadFiles'
+import { loadBytes, loadFiles } from './loadFiles'
 import { ENTRY_POST, JACKPOT, SHOWDOWN, TWO_MAX, sessionFile } from '../test/sampleHands'
 
 const encode = (text: string) => new TextEncoder().encode(text)
@@ -57,6 +57,19 @@ describe('loadBytes', () => {
     expect(zipped.warnings).toMatchObject([{ code: 'fileUnreadable', file: 'mixed.zip › b.txt', detail: 'not UTF-8 text' }])
   })
 
+  it('names a damaged entry as damaged, not as an encoding problem', async () => {
+    const zip = new JSZip()
+    zip.file('a.txt', sessionFile(SHOWDOWN), { compression: 'DEFLATE' })
+    zip.file('b.txt', sessionFile(ENTRY_POST))
+    const bytes = await zip.generateAsync({ type: 'uint8array' })
+    // The first entry's compressed data starts after its 30-byte header, name and extra field.
+    const view = new DataView(bytes.buffer, bytes.byteOffset)
+    bytes[30 + view.getUint16(26, true) + view.getUint16(28, true)] = 0xff
+    const result = await loadBytes('cut.zip', bytes)
+    expect(result.entries.map(e => e.source)).toEqual(['b.txt'])
+    expect(result.warnings).toMatchObject([{ code: 'fileUnreadable', file: 'cut.zip › a.txt', detail: 'damaged in the zip' }])
+  })
+
   it('says why a file is rejected', async () => {
     const damaged = await loadBytes('cut.zip', new Uint8Array([0x50, 0x4b, 3, 4, 1, 2, 3]))
     expect(damaged.warnings).toMatchObject([{ code: 'fileUnreadable', detail: 'damaged zip' }])
@@ -64,6 +77,23 @@ describe('loadBytes', () => {
     expect(empty.warnings).toMatchObject([
       { code: 'fileUnreadable', detail: 'no Pokerlulu hands in it' },
       { code: 'unknownLine', detail: '1 line(s) before the first hand' },
+    ])
+  })
+})
+
+describe('loadFiles', () => {
+  it('reports a file it cannot open and still loads the rest', async () => {
+    // What Chrome hands over for a folder dragged in: reading it fails.
+    const folder = { name: 'PokerLulu_핸드히스토리', arrayBuffer: () => Promise.reject(new Error('A requested file or directory could not be found')) } as unknown as File
+    const text = new File([sessionFile(SHOWDOWN)], '홀덤 1_261201_2100.txt', { type: 'text/plain' })
+    const result = await loadFiles([folder, text])
+    expect(result.entries).toHaveLength(1)
+    expect(result.files.map(f => [f.name, f.kind])).toEqual([
+      ['PokerLulu_핸드히스토리', 'unreadable'],
+      ['홀덤 1_261201_2100.txt', 'text'],
+    ])
+    expect(result.warnings).toMatchObject([
+      { code: 'fileUnreadable', file: 'PokerLulu_핸드히스토리', detail: 'could not be read: A requested file or directory could not be found' },
     ])
   })
 })

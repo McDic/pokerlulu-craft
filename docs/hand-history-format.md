@@ -149,7 +149,7 @@ does not come out of this pot, and the analysis keeps it out of every rate (see 
 
 Everything here was seen at regular no-limit hold'em tables. Pokerlulu has since replaced its
 1억/2억 table with a 1500만/3000만 deep stack table (400 bb minimum buy-in), whose hands have not
-been seen yet. If they are written differently, the import report will say so rather than guess.
+been seen yet. If they are written differently, the import report will flag them.
 
 - Pokerlulu rakes 2% of the pot, rounded down to a whole chip and capped at 10 big blinds per hand
   (10M chips at 500k/1M). Pots that reach the flop are always raked. A hand that ends before the

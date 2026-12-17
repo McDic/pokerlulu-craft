@@ -117,7 +117,9 @@ export function buildProfitFigure(
   })
   const total = new Intl.NumberFormat(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits })
   const all = [net, beforeRake, showdown, nonShowdown, ev]
-  const maxAbs = Math.max(0, ...all.flatMap(s => s.y.map(Math.abs)))
+  // A loop, not Math.max(...): one argument per point overflows the call stack past ~100k hands.
+  let maxAbs = 0
+  for (const series of all) for (const y of series.y) maxAbs = Math.max(maxAbs, Math.abs(y))
   const axisUnit = unit === 'chips' ? chipUnit(maxAbs, lang) : { scale: 1, suffix: '' }
 
   const hover = (name: string) =>

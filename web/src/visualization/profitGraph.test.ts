@@ -88,3 +88,14 @@ describe('chipUnit', () => {
     expect(chipUnit(max, lang)).toEqual({ scale, suffix })
   })
 })
+
+describe('profit graph, many hands', () => {
+  it('draws far more hands than a function call can take arguments', () => {
+    // 150k hands put 300k points in the rake view; spread into Math.max, that overflows the stack.
+    const hand = testHand({ id: 'x' })
+    const heroes = Array.from({ length: 150_000 }, (_, i): HeroHand => ({ hand, net: i % 2 ? 100 : -90, rakePaid: 2, jackpotFeePaid: 0, jackpot: 0 }))
+    const fig = buildProfitFigure(heroes, 'chips', i18n.t, 'rake', null, 'en')
+    expect((fig.traces[0] as { y: number[] }).y).toHaveLength(150_000)
+  })
+})
+

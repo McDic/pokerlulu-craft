@@ -62,7 +62,6 @@ export type SpotOutcome =
 
 export function findAllIn(hand: HandHistory): SpotOutcome {
   const hero = hand.heroSeat
-  if (hero === null) return { kind: 'none' }
   const folded = new Set<number>()
   let lastStreet: Street | null = null
   for (const street of STREETS) {

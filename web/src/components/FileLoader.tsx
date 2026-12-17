@@ -82,7 +82,8 @@ export function FileLoader({ onFiles, busy, hands, lastImport, onClear }: FileLo
             })}
           </span>
           <span className="spacer" />
-          <button type="button" onClick={onClear}>
+          {/* Disabled mid-load: the load would put back what Clear removed. */}
+          <button type="button" onClick={onClear} disabled={busy}>
             {t('loader.clear')}
           </button>
         </div>

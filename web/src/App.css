@@ -231,15 +231,6 @@ details.panel[open] > summary {
   font-size: 1rem;
   padding: 0.3rem 0;
 }
-.stat-group {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #aaa;
-  margin: 1.75rem 0 0.5rem;
-}
-.stat-group:first-of-type {
-  margin-top: 0;
-}
 .stat-sub {
   color: #888;
   font-size: 0.78rem;
