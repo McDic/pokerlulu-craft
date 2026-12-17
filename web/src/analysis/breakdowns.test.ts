@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Action, HandHistory, Position } from '../format/handHistory'
 import { breakdown, interval95, measured, potBucket, wentToShowdown } from './breakdowns'
-import { buildTimeline, heroHands } from './heroResults'
+import { heroHands } from './heroResults'
+import { testHand } from '../test/hands'
 import { buildProfitFigure } from '../visualization/profitGraph'
 import i18n from '../i18n'
 
@@ -14,33 +15,24 @@ function hand(
 ): HandHistory {
   const bb = o.bb ?? 100
   const won = Math.max(0, o.net)
-  return {
+  return testHand({
     id,
-    gameId: 'g',
-    tableIdx: 0,
-    tableNo: null,
-    handNum: 1,
     startedAt: o.at ?? Date.UTC(2026, 11, 1, 12),
-    gameMode: 2,
-    bettingRule: 'no-limit',
     sb: bb / 2,
     bb,
-    bombPot: false,
     buttonSeat: 2,
     heroSeat: 1,
     players: [
-      { seat: 1, uid: 'me', name: 'me', position: o.position ?? 'BTN', stack: 100 * bb, cards: null },
-      { seat: 2, uid: 'v', name: 'v', position: 'BB', stack: 100 * bb, cards: null },
+      { seat: 1, name: '나', position: o.position ?? 'BTN', stack: 100 * bb, cards: null },
+      { seat: 2, name: 'Player2', position: 'BB', stack: 100 * bb, cards: null },
     ],
-    posts: [],
     streets: { preflop: (o.folds ?? []).map(fold), flop: [], turn: [], river: [] },
-    runs: [{ board: [], winners: [] }],
     results: [
-      { seat: 1, invested: won - o.net, returned: 0, won, net: o.net },
-      { seat: 2, invested: won, returned: 0, won: o.net < 0 ? -o.net : 0, net: -o.net },
+      { seat: 1, invested: won - o.net, returned: 0, won, net: o.net, jackpot: 0 },
+      { seat: 2, invested: won, returned: 0, won: o.net < 0 ? -o.net : 0, net: -o.net, jackpot: 0 },
     ],
     rake: o.rake ?? 0,
-  }
+  })
 }
 
 describe('breakdown', () => {
@@ -102,7 +94,7 @@ describe('profit graph, showdown view', () => {
       hand('c', { net: 150, folds: [2] }),
       hand('d', { net: -200 }),
     ])
-    const fig = buildProfitFigure(buildTimeline(heroes, []), 'bb', i18n.t, 'showdown')
+    const fig = buildProfitFigure(heroes, 'bb', i18n.t, 'showdown')
     const last = (name: string) => {
       const trace = fig.traces.find(d => d.name === name) as { y: number[] }
       return trace.y[trace.y.length - 1]

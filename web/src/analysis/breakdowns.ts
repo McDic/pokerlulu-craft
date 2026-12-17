@@ -183,7 +183,6 @@ export function interval95(group: Group, measure: Measure): number | null {
  * folding, does not.
  */
 export function wentToShowdown(hand: HandHistory): boolean {
-  if (hand.heroSeat === null) return false
   const folded = new Set<number>()
   for (const street of STREETS) for (const a of hand.streets[street]) if (a.kind === 'fold') folded.add(a.seat)
   if (folded.has(hand.heroSeat)) return false

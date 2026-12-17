@@ -6,7 +6,8 @@
  * A hand counts when the money went in before the board was complete and the rest was dealt
  * with no more betting: the hero was still in, at least one opponent was too, and the board has
  * more cards than had been dealt at the last action. Every opponent's cards must have been shown
- * (on Pokerlulu they always are in that case); a hand where one was not is left as it was played.
+ * (on Pokerlulu they almost always are in that case); a hand where one was not is left as it was
+ * played.
  *
  * ## The pots
  *
@@ -17,10 +18,12 @@
  * ## The EV
  *
  * The equity engine gives the hero's expected share of each pot over every possible runout. The
- * hero's expected winnings are those shares of the pots, less rake: the hand's actual rake is
- * taken as a fraction of the whole pot, which is how Pokerlulu rakes (2%, capped). EV = expected
- * winnings − what the hero put in. Running it twice changes the variance, not the EV, so a hand
- * run twice counts once, like any other.
+ * hero's expected winnings are those shares of the pots, less rake and jackpot fee: the hand's
+ * actual rake and fee are taken as a fraction of the whole pot. Both depend only on the pot's
+ * size, which is settled once the money is in, so this is exact. EV = expected winnings − what the
+ * hero put in. Running it twice changes the variance, not the EV, so a hand run twice counts once,
+ * like any other (only its first board is known anyway, and only the cards dealt before the
+ * all-in are used).
  */
 
 import type { EquitySpot } from '../equity/engine'
@@ -47,7 +50,7 @@ export interface AllInSpot {
   pots: Pot[]
   /** What the hero put in. */
   heroInvested: number
-  /** The hand's rake as a fraction of the whole pot. */
+  /** The hand's rake and jackpot fee, as a fraction of the whole pot. */
   rakeFraction: number
 }
 
@@ -71,7 +74,7 @@ export function findAllIn(hand: HandHistory): SpotOutcome {
   if (live.length < 2) return { kind: 'none' }
 
   const street = lastStreet ?? 'preflop'
-  const board = hand.runs[0]?.board ?? []
+  const board = hand.board
   const dealt = DEALT[street]
   if (board.length <= dealt) return { kind: 'none' }
   if (live.some(p => p.cards === null || p.cards.length < 2)) return { kind: 'unknownCards' }
@@ -111,7 +114,7 @@ export function findAllIn(hand: HandHistory): SpotOutcome {
       },
       pots,
       heroInvested: put(hero),
-      rakeFraction: total > 0 ? Math.max(0, hand.rake) / total : 0,
+      rakeFraction: total > 0 ? Math.max(0, hand.rake + hand.jackpotFee) / total : 0,
     },
   }
 }

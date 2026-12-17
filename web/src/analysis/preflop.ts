@@ -49,7 +49,7 @@ export interface PreflopRecord {
 /** The hero's preflop record for one hand; null if the hero had no preflop decision. */
 export function preflopRecord(hand: HandHistory): PreflopRecord | null {
   const hero = playerAt(hand, hand.heroSeat)
-  if (!hero || hand.bombPot) return null
+  if (!hero) return null
   const record: PreflopRecord = {
     handId: hand.id,
     position: hero.position,

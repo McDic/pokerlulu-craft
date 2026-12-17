@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Action, HandHistory, Player, SeatResult } from '../format/handHistory'
 import { allInEv, findAllIn } from './allIn'
+import { testHand } from '../test/hands'
 
 const act = (seat: number, kind: Action['kind'], amount = 0, total = 0): Action => ({ seat, kind, amount, total, allIn: false })
 
@@ -12,22 +13,22 @@ function hand(o: {
   flop?: Action[]
   board: string[]
   rake?: number
+  fee?: number
 }): HandHistory {
   const results: SeatResult[] = o.players.map(p => {
     const invested = o.invested[p.seat] ?? 0
     const won = o.won?.[p.seat] ?? 0
-    return { seat: p.seat, invested, returned: 0, won, net: won - invested }
+    return { seat: p.seat, invested, returned: 0, won, net: won - invested, jackpot: 0 }
   })
-  return {
-    id: 'h', gameId: 'g', tableIdx: 0, tableNo: null, handNum: 1, startedAt: 0, gameMode: 2,
-    bettingRule: 'no-limit', sb: 50, bb: 100, bombPot: false, buttonSeat: 0, heroSeat: 1,
-    players: o.players.map(p => ({ ...p, uid: `u${p.seat}`, name: '', position: null, stack: 10_000 })),
-    posts: [],
+  return testHand({
+    heroSeat: 1,
+    players: o.players.map(p => ({ ...p, name: `Player${p.seat}`, position: null, stack: 10_000 })),
     streets: { preflop: o.preflop ?? [], flop: o.flop ?? [], turn: [], river: [] },
-    runs: [{ board: o.board, winners: [] }],
+    board: o.board,
     results,
     rake: o.rake ?? 0,
-  }
+    jackpotFee: o.fee ?? 0,
+  })
 }
 
 const RUNOUT = ['2c', '7h', '9d', 'Jc', '3s']

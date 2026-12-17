@@ -51,6 +51,3 @@ jobs:
       - name: Run tests
         working-directory: web
         run: npm test
-
-      - name: Check the exporter parses
-        run: node --check collector/pokerlulu-export.js

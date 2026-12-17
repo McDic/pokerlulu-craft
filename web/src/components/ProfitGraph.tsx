@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { TimelineEntry } from '../analysis/heroResults'
+import type { HeroHand } from '../analysis/heroResults'
 import type { TranslationKey } from '../i18n'
 import { useAllInEv } from '../equity/useAllInEv'
 import { buildProfitFigure } from '../visualization/profitGraph'
@@ -15,18 +15,18 @@ const VIEW_KEYS: Record<ProfitView, TranslationKey> = {
   ev: 'chart.profit.view.ev',
 }
 
-export function ProfitGraph({ timeline }: { timeline: TimelineEntry[] }) {
+export function ProfitGraph({ heroes }: { heroes: HeroHand[] }) {
   const { t, i18n } = useTranslation()
   const [unit, setUnit] = useState<ProfitUnit>('bb')
   const [view, setView] = useState<ProfitView>('rake')
   // Worked out in the background the first time the EV view is opened.
-  const allIn = useAllInEv(timeline, view === 'ev')
+  const allIn = useAllInEv(heroes, view === 'ev')
   const evResults = allIn.status === 'done' ? allIn.results : null
   // The language is a dependency on purpose: every label in the figure is translated.
   const lang = i18n.resolvedLanguage ?? 'en'
   const figure = useMemo(
-    () => buildProfitFigure(timeline, unit, t, view, evResults, lang),
-    [timeline, unit, view, evResults, t, lang]
+    () => buildProfitFigure(heroes, unit, t, view, evResults, lang),
+    [heroes, unit, view, evResults, t, lang]
   )
   const signed = new Intl.NumberFormat(lang, { maximumFractionDigits: 1, signDisplay: 'exceptZero' })
   const int = new Intl.NumberFormat(lang)
@@ -43,11 +43,11 @@ export function ProfitGraph({ timeline }: { timeline: TimelineEntry[] }) {
     else if (allIn.status === 'done') {
       let actual = 0
       let expected = 0
-      for (const entry of timeline) {
-        const result = entry.hero && allIn.results.get(entry.hero.hand.id)
-        if (!entry.hero || !result || entry.hero.hand.bb <= 0) continue
-        actual += entry.hero.net / entry.hero.hand.bb
-        expected += result.ev / entry.hero.hand.bb
+      for (const { hand, net } of heroes) {
+        const result = allIn.results.get(hand.id)
+        if (!result || hand.bb <= 0) continue
+        actual += net / hand.bb
+        expected += result.ev / hand.bb
       }
       evNotes.push(
         t('chart.profit.evSummary', {
