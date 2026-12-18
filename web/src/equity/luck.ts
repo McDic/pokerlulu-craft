@@ -85,8 +85,10 @@ export async function computeLuckScores(results: Iterable<AllInResult>): Promise
 }
 
 /**
- * The "top X%" that goes with a score: the share of the standard normal curve above it, which is
- * the share of the ways these all-ins could have gone that would have won more.
+ * The "top X%" that goes with a score: the share of the standard normal curve above it. For the
+ * middle score, that is the share of the ways these all-ins could have gone that won more than
+ * the hero, counting half of those that tied (so one all-in won at 30% is "top 15%", though
+ * nothing could have done better).
  */
 export function upperTail(score: number): number {
   if (score === Infinity) return 0

@@ -159,9 +159,18 @@ describe('allInStore', () => {
   it('keeps a hand seen from another account apart: the shares are in hero-first order', async () => {
     const { compute, runs } = fakeEngine()
     const store = createAllInStore(compute)
-    store.want([spot('a'), { ...spot('a'), seats: [1, 0] }])
+    // Account A's export: the hand, with A (seat 0) as the hero.
+    const stopA = store.want([spot('a')])
     await settle()
-    expect(runs[0].ids).toHaveLength(2)
+    runs[0].finish()
+    stopA()
+    // Cleared, then account B's export: the same hand, with B (seat 1) as the hero.
+    store.want([{ ...spot('a'), seats: [1, 0] }])
+    await settle()
+    // A's shares are not B's: the hand is worked out again, and both are kept.
+    expect(runs).toHaveLength(2)
+    runs[1].finish()
+    expect([...store.getSnapshot().shares.keys()].sort()).toEqual(['a@0', 'a@1'])
   })
 
   it('asks for nothing where the browser cannot run the calculation', async () => {

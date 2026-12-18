@@ -28,14 +28,17 @@
  * ## Equity and the share actually won
  *
  * For charts that set what the cards promised against what happened, both are measured on the same
- * thing: the pots the hero could win. A side pot the hero is not in is left out of both, so a short
- * all-in that wins its main pot has won everything it could, whatever happens to the side pot.
+ * thing: the pots the hero contested, those the hero could win against someone. A side pot the
+ * hero is not in is left out of both, so a short all-in that wins its main pot has won everything
+ * it could, whatever happens to the side pot. So is a side pot only the hero is left in (the
+ * hero's own chips over everyone else's, plus what a folded player left in it), which is the
+ * hero's whatever the cards do.
  *
- * - **Equity**: the hero's expected share of those pots over every runout, before rake.
- * - **Share won**: what the hero collected, over those pots less their part of the rake and
- *   jackpot fee (taken, as above, as a fraction of the whole pot). 1 for winning them all, 0 for
- *   nothing; a chopped pot, a hand run twice and won once, or a main and a side pot that went
- *   different ways fall in between.
+ * - **Equity**: the hero's expected share of the contested pots over every runout, before rake.
+ * - **Share won**: what the hero collected, less the pot only the hero is in, over the contested
+ *   pots less their part of the rake and jackpot fee (taken, as above, as a fraction of the whole
+ *   pot). 1 for winning them all, 0 for nothing; a chopped pot, a hand run twice and won once, or a
+ *   main and a side pot that went different ways fall in between.
  *
  * Several readers ask for the same hands' equities; `equity/allInStore.ts` works each out once.
  */

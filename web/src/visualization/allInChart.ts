@@ -17,7 +17,7 @@
  * Twenty bands, not ten: ten were too coarse to show where results run ahead of the cards when the
  * chart was built for Pokercraft Local.
  *
- * Equity and outcome are both measured on the pots the hero could win (see `analysis/allIn.ts`):
+ * Equity and outcome are both measured on the pots the hero contested (see `analysis/allIn.ts`):
  * won takes at least 99% of them, after rake; lost, 1% or less; split, anything between (a chop, a
  * hand run twice and won once, a main pot and a side pot that went different ways).
  *
@@ -37,7 +37,7 @@ export type Outcome = 'won' | 'split' | 'lost'
 /** Legend order: the good end first. */
 export const OUTCOMES: readonly Outcome[] = ['won', 'split', 'lost']
 
-/** How an all-in ended, from the share of the pots the hero could win that the hero took. */
+/** How an all-in ended, from the share of the contested pots that the hero took. */
 export function outcomeOf(shareWon: number): Outcome {
   if (shareWon >= 0.99) return 'won'
   if (shareWon <= 0.01) return 'lost'
