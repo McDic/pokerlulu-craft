@@ -20,15 +20,18 @@ const raise = (seat: number, total: number): Action => ({ seat, kind: 'raise', a
 
 /** Six-handed: seat 0 LJ, 1 HJ, 2 CO, 3 BTN, 4 SB, 5 BB. The hero sits in `hero`. */
 const POSITIONS: Position[] = ['LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB']
-function played(id: string, hero: number, preflop: Action[]): HeroHand {
+/** Heads-up: seat 0 is the button and posts the small blind, seat 1 the big blind. */
+const HEADS_UP: Position[] = ['BTN', 'BB']
+function played(id: string, hero: number, preflop: Action[], positions = POSITIONS): HeroHand {
+  const blinds = positions.length - 2
   const hand = testHand({
     id,
-    buttonSeat: 3,
+    buttonSeat: positions.indexOf('BTN'),
     heroSeat: hero,
-    players: POSITIONS.map((position, seat) => ({
+    players: positions.map((position, seat) => ({
       seat, name: `Player${seat}`, position, stack: 10_000, cards: seat === hero ? ['As', 'Kd'] : null,
     })),
-    posts: [{ seat: 4, kind: 'sb', amount: 50 }, { seat: 5, kind: 'bb', amount: 100 }],
+    posts: [{ seat: blinds, kind: 'sb', amount: 50 }, { seat: blinds + 1, kind: 'bb', amount: 100 }],
     streets: { preflop, flop: [], turn: [], river: [] },
   })
   return { hand, net: 0, rakePaid: 0, jackpotFeePaid: 0, jackpot: 0 }
@@ -57,7 +60,24 @@ describe('Preflop starting-hand grids', () => {
     render(<Preflop heroes={heroes} />)
     fireEvent.click(screen.getByRole('button', { name: 'RFI' }))
     // The big blind was limped to, not folded to: no chance to raise first in.
-    expect(within(grids()[2]).getByText('Never came up from this position.')).toBeTruthy()
+    expect(within(grids()[2]).getByText('Never folded to you here.')).toBeTruthy()
     expect(screen.getAllByTestId('plot')).toHaveLength(2)
+  })
+
+  it('lists one table per grid, named by position and measure, skipping grids with no chance', () => {
+    render(<Preflop heroes={heroes} />)
+    fireEvent.click(screen.getByRole('button', { name: 'RFI' }))
+    const captions = [...document.querySelectorAll('.range-table caption')].map(c => c.textContent)
+    expect(captions).toEqual(['CO · RFI', 'BTN · RFI'])
+  })
+
+  it('draws only the positions of the table size picked', () => {
+    // Heads-up, the hero opens the button.
+    const headsUp = played('d', 0, [raise(0, 250), fold(1)], HEADS_UP)
+    render(<Preflop heroes={[...heroes, headsUp]} />)
+    expect(titles()).toEqual(['CO', 'BTN', 'BB'])
+    fireEvent.click(screen.getByRole('button', { name: 'Heads-up' }))
+    expect(titles()).toEqual(['BTN'])
+    expect(within(grids()[0]).getByText(/1 of 1 hands/)).toBeTruthy()
   })
 })

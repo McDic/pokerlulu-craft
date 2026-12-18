@@ -6,7 +6,7 @@
  * rate (see startingHands.ts); profit goes by hand class in the results breakdown.
  *
  * The grids are drawn side by side, one per position, on one fixed 0–100% scale, so a colour means
- * the same rate in every grid. The scale is drawn once beside them (Preflop.tsx), not on each.
+ * the same rate in every grid. The scale is drawn once above them (Preflop.tsx), not on each.
  */
 
 import type { Data, Layout } from 'plotly.js'

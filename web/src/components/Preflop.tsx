@@ -58,10 +58,20 @@ export function Preflop({ heroes }: { heroes: HeroHand[] }) {
       })),
     [rows, filtered]
   )
+  /**
+   * Per grid: how often the hero did it from there, and the figure, or null where there was no
+   * chance at all, so the grid, its summary and the table view cannot disagree.
+   */
   const figures = useMemo(
-    () => grids.map(g => ({ ...g, figure: buildRangeFigure(g.cells, measure, t, lang) })),
+    () =>
+      grids.map(({ position, counts, cells }) => {
+        const { done, chances } = cellCount(counts, measure)
+        const overall = rate(done, chances)
+        return { position, done, chances, overall, figure: overall === null ? null : buildRangeFigure(cells, measure, t, lang) }
+      }),
     [grids, measure, t, lang]
   )
+  const measureName = t(GRID_MEASURE_KEYS[measure])
   const wholePercent = new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 })
 
   const sizeName = (s: TableSize) =>
@@ -157,17 +167,18 @@ export function Preflop({ heroes }: { heroes: HeroHand[] }) {
           <p className="chart-caption">{t('preflop.grid.caption')}</p>
           <p className="chart-caption">{t('preflop.grid.caption.profit')}</p>
           {/* One scale for every grid, in place of a colour bar under each. */}
-          <div className="rate-scale">
-            <span className="rate-scale-name">{t(GRID_MEASURE_KEYS[measure])}</span>
+          <div
+            className="rate-scale"
+            role="img"
+            aria-label={t('preflop.grid.scale', { measure: measureName, low: wholePercent.format(0), high: wholePercent.format(1) })}
+          >
+            <span className="rate-scale-name">{measureName}</span>
             <span>{wholePercent.format(0)}</span>
             <span className="rate-scale-bar" style={{ background: SCALE_GRADIENT }} />
             <span>{wholePercent.format(1)}</span>
           </div>
           <div className="range-grids">
-            {figures.map(({ position: p, counts, figure }) => {
-              const { done, chances } = cellCount(counts, measure)
-              const overall = rate(done, chances)
-              return (
+            {figures.map(({ position: p, done, chances, overall, figure }) => (
                 <figure key={p} className="range-panel">
                   <figcaption>
                     <strong>{p}</strong>
@@ -176,10 +187,11 @@ export function Preflop({ heroes }: { heroes: HeroHand[] }) {
                       {t(chancesKey(measure), { done: int.format(done), chances: int.format(chances) })}
                     </span>
                   </figcaption>
-                  {overall === null ? (
-                    // No chance at all from here (as a rule, RFI in the big blind: folded to, it
-                    // has usually won already). Say so rather than draw a grid with no colour.
-                    <div className="range-grid range-grid-empty">{t('preflop.grid.never')}</div>
+                  {figure === null ? (
+                    // No chance at all from here. Only RFI can come to this, since VPIP and PFR
+                    // count every hand dealt: as a rule in the big blind, which folded to has
+                    // usually won already. Say so rather than draw a grid with no colour.
+                    <div className="range-grid range-grid-empty">{t('preflop.grid.neverFoldedTo')}</div>
                   ) : (
                     <Plot
                       data={figure.traces}
@@ -190,17 +202,17 @@ export function Preflop({ heroes }: { heroes: HeroHand[] }) {
                     />
                   )}
                 </figure>
-              )
-            })}
+            ))}
           </div>
           <details className="table-view">
             <summary>{t('breakdown.table.show')}</summary>
-            {figures
-              .filter(({ counts }) => cellCount(counts, measure).chances > 0)
-              .map(({ position: p, figure }) => (
+            {figures.map(({ position: p, figure }) =>
+              figure === null ? null : (
                 <div key={p} className="table-scroll">
                   <table className="data-table range-table">
-                    <caption>{p}</caption>
+                    <caption>
+                      {p} · {measureName}
+                    </caption>
                     <tbody>
                       {figure.rates.map((row, i) => (
                         <tr key={i}>
@@ -214,7 +226,8 @@ export function Preflop({ heroes }: { heroes: HeroHand[] }) {
                     </tbody>
                   </table>
                 </div>
-              ))}
+              )
+            )}
           </details>
         </>
       )}

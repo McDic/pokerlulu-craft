@@ -327,19 +327,20 @@ details.panel[open] > summary {
   font-weight: 400;
 }
 /* The starting-hand grids: one per position, three abreast (two rows at six-max), then two, then
-   one on a phone. */
+   one. The breakpoints keep every grid at least as wide as a phone's single one (about 316px),
+   desktop scrollbar included: three need 1120px of window, two need 800px. */
 .range-grids {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem 1.25rem;
   margin-top: 0.5rem;
 }
-@media (max-width: 1000px) {
+@media (max-width: 1119px) {
   .range-grids {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 640px) {
+@media (max-width: 799px) {
   .range-grids {
     grid-template-columns: minmax(0, 1fr);
   }
