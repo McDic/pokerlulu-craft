@@ -28,6 +28,31 @@ describe('where a hand ended without a showdown', () => {
     expect(nonShowdownEnd(hand({ preflop: [act(1, 'fold'), act(2, 'fold')] }))).toEqual({ part: 'blinds', folded: true })
   })
 
+  it('counts an entry post like a blind: given up when folded, not voluntary when checked', () => {
+    const posted = (streets: Partial<Record<Street, Action[]>>) => {
+      const h = hand(streets)
+      h.posts = [{ seat: 2, kind: 'sb', amount: 50 }, { seat: 3, kind: 'bb', amount: 100 }, { seat: 1, kind: 'post', amount: 100 }]
+      return h
+    }
+    // The post given up to a raise.
+    expect(nonShowdownEnd(posted({ preflop: [act(1, 'fold'), act(2, 'raise', 300), act(3, 'fold')] }))).toEqual({ part: 'blinds', folded: true })
+    expect(nonShowdownEnd(posted({ preflop: [act(2, 'raise', 300), act(3, 'fold'), act(1, 'fold')] }))).toEqual({ part: 'blinds', folded: true })
+    // Checked, then folded on the flop: the hand ended on the flop.
+    const checked = { preflop: [act(1, 'check'), act(2, 'call', 50), act(3, 'check')], flop: [act(2, 'bet', 200), act(3, 'fold'), act(1, 'fold')] }
+    expect(nonShowdownEnd(posted(checked))).toEqual({ part: 'flop', folded: true })
+  })
+
+  it('counts a walk as blinds even when nobody posted the small blind', () => {
+    const walk = hand({ preflop: [act(2, 'fold'), act(3, 'fold')] })
+    walk.posts = [{ seat: 1, kind: 'bb', amount: 100 }]
+    expect(nonShowdownEnd(walk)).toEqual({ part: 'blinds', folded: false })
+  })
+
+  it('counts an all-in before the flop that everyone folded to as preflop', () => {
+    const shove: Action = { seat: 1, kind: 'raise', amount: 10_000, total: 10_000, allIn: true }
+    expect(nonShowdownEnd(hand({ preflop: [shove, act(2, 'fold'), act(3, 'fold')] }))).toEqual({ part: 'preflop', folded: false })
+  })
+
   it('counts hands the hero called or raised in before the flop as preflop', () => {
     // An open folded to a 3-bet.
     const threeBet = [act(1, 'raise', 300), act(2, 'raise', 900), act(3, 'fold'), act(1, 'fold')]

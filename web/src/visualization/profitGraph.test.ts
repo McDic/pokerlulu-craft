@@ -4,7 +4,7 @@ import type { HeroHand } from '../analysis/heroResults'
 import type { Action, Player } from '../format/handHistory'
 import i18n from '../i18n'
 import { testHand } from '../test/hands'
-import { buildProfitFigure, chipUnit } from './profitGraph'
+import { buildProfitFigure, chipUnit, roundToSum } from './profitGraph'
 
 function entry(id: string, net: number, rakePaid = 0): HeroHand {
   return { hand: testHand({ id }), net, rakePaid, jackpotFeePaid: 0, jackpot: 0 }
@@ -185,6 +185,60 @@ describe('profit graph, by-street view', () => {
     expect(buildProfitFigure(heroes, 'chips', i18n.t, 'streets').streets?.[4].othersFolded).toEqual({ hands: 1, amount: 900 })
     // Only this view has the table.
     expect(buildProfitFigure(heroes, 'bb', i18n.t, 'showdown').streets).toBeUndefined()
+  })
+})
+
+describe('profit graph, by-street view, at any stake', () => {
+  const players = [1, 2].map((seat): Player => ({ seat, name: `Player${seat}`, position: null, stack: 10_000, cards: null }))
+  const act = (seat: number, kind: Action['kind'], amount = 0): Action => ({ seat, kind, amount, total: amount, allIn: false })
+  /** A hand at 500/1,000: a third of a bb is no whole number of cents. */
+  const at = (id: string, net: number, streets: Partial<Record<'preflop' | 'flop' | 'turn' | 'river', Action[]>>): HeroHand => ({
+    ...entry(id, net),
+    hand: testHand({ id, players, sb: 500, bb: 1_000, streets: { preflop: [], flop: [], turn: [], river: [], ...streets } }),
+  })
+  const limped = [act(2, 'call', 500), act(1, 'check')]
+  const heroes = [
+    at('blind', -333, { preflop: [act(2, 'raise', 3_000), act(1, 'fold')] }),
+    at('threeBet', -333, { preflop: [act(2, 'raise', 3_000), act(1, 'raise', 9_000), act(2, 'fold')] }),
+    at('flopFold', -334, { preflop: limped, flop: [act(1, 'check'), act(2, 'bet', 2_000), act(1, 'fold')] }),
+    at('showdown', 700, { preflop: limped }),
+    at('freeFold', 0, { preflop: [act(1, 'fold')] }),
+  ]
+  type Line = { uid: string; y: number[]; customdata: string[][] }
+  const linesOf = (view: 'streets' | 'showdown') => buildProfitFigure(heroes, 'bb', i18n.t, view).traces.slice(1) as unknown as Line[]
+  const lines = linesOf('streets')
+  const line = (uid: string) => lines.find(l => l.uid === uid)!
+
+  it('rounds the parts so that they add up to the non-showdown line to the cent, tooltips too', () => {
+    // Rounded one by one: -0.33, -0.33 and -0.33 against -1.00.
+    expect(line('end-blinds').y.at(-1)).toBe(-0.33)
+    expect(line('end-preflop').y.at(-1)).toBe(-0.33)
+    expect(line('end-flop').y.at(-1)).toBe(-0.34)
+    expect(line('nonShowdown').y.at(-1)).toBe(-1)
+    const parts = lines.slice(0, 5)
+    line('nonShowdown').y.forEach((total, i) =>
+      expect(Math.round(parts.reduce((s, l) => s + l.y[i], 0) * 100)).toBe(Math.round(total * 100))
+    )
+    expect(parts.map(l => l.customdata.at(-1)![1])).toEqual(['-0.33', '-0.33', '-0.34', '0.00', '0.00'])
+    expect(line('nonShowdown').customdata.at(-1)![1]).toBe('-1.00')
+  })
+
+  it("draws the same non-showdown line as the showdown view", () => {
+    expect(line('nonShowdown').y).toEqual(linesOf('showdown').find(l => l.uid === 'nonShowdown')!.y)
+  })
+
+  it('leaves a fold with nothing in out of the table: it costs nothing', () => {
+    const [blinds] = buildProfitFigure(heroes, 'chips', i18n.t, 'streets').streets!
+    expect(blinds.heroFolded).toEqual({ hands: 1, amount: -333 })
+  })
+})
+
+describe('roundToSum', () => {
+  it('rounds each part within a cent of itself, adding up to the sum', () => {
+    expect(roundToSum([-0.333, -0.333, -0.334], -1)).toEqual([-0.33, -0.33, -0.34])
+    expect(roundToSum([0.333, 0.333, 0.334], 1)).toEqual([0.33, 0.33, 0.34])
+    expect(roundToSum([0.29, 1.1, 0], 1.39)).toEqual([0.29, 1.1, 0])
+    expect(roundToSum([], 0)).toEqual([])
   })
 })
 

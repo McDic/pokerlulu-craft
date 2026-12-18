@@ -1,5 +1,5 @@
 /**
- * Cumulative profit over hands, in three views on one x axis: the n-th hand you played.
+ * Cumulative profit over hands, in four views on one x axis: the n-th hand you played.
  *
  * The rake view:
  *
@@ -59,7 +59,10 @@ export interface StreetRow {
   part: EndPart
   /** Everyone else folded and the hero took the pot (a walk, in the blinds row). */
   othersFolded: Tally
-  /** The hero folded. */
+  /**
+   * The hero folded, having put chips in. A fold with nothing in (not in the blinds) costs nothing
+   * and is left out of the count, so the row reads as what each blind or bet given up cost.
+   */
   heroFolded: Tally
 }
 
@@ -154,7 +157,8 @@ export function buildProfitFigure(
       const amount = end ? n * scale : 0
       add(nonShowdown, x, amount, end !== null)
       for (const [part, series] of parts) add(series, x, end?.part === part ? amount : 0, end?.part === part)
-      if (end) {
+      // A fold with nothing in moves no line; counted, it would only dilute its row.
+      if (end && !(end.folded && n === 0)) {
         const tally = end.folded ? rows.get(end.part)!.heroFolded : rows.get(end.part)!.othersFolded
         tally.hands++
         tally.amount += amount
@@ -172,7 +176,21 @@ export function buildProfitFigure(
     signDisplay: 'exceptZero',
   })
   const total = new Intl.NumberFormat(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits })
-  const all = [net, beforeRake, showdown, nonShowdown, ev, ...parts.values()]
+  if (view === 'streets' && unit === 'bb') {
+    // Rounded one by one, the five parts could miss their sum by a cent; rounded together they
+    // add up to it at every hand, in the lines and in the tooltip. Chips are whole: exact already.
+    const lines = [...parts.values()]
+    nonShowdown.y.forEach((sum, i) => {
+      const cents = roundToSum(lines.map(series => series.custom[i][1]), sum)
+      lines.forEach((series, k) => {
+        series.y[i] = cents[k]
+        series.custom[i][1] = cents[k]
+      })
+      nonShowdown.custom[i][1] = sum
+    })
+  }
+  // The axis counts in the unit of the lines it draws: net is not drawn in the by-street view.
+  const all = view === 'streets' ? [nonShowdown, ...parts.values()] : [net, beforeRake, showdown, nonShowdown, ev]
   // A loop, not Math.max(...): one argument per point overflows the call stack past ~100k hands.
   let maxAbs = 0
   for (const series of all) for (const y of series.y) maxAbs = Math.max(maxAbs, Math.abs(y))
@@ -314,4 +332,20 @@ export const END_KEYS = {
 
 function round(v: number): number {
   return Math.round(v * 100) / 100
+}
+
+/**
+ * `parts` rounded to cents so that they add up to `sum` (already rounded to cents): each part is
+ * rounded down, then the cents still missing go to the parts with the largest remainders (or, the
+ * other way round, are taken from the smallest). Each part stays within a cent of its own value.
+ */
+export function roundToSum(parts: readonly number[], sum: number): number[] {
+  const exact = parts.map(p => p * 100)
+  // The nudge keeps a float like 0.29 * 100 = 28.999999999999996 from rounding down a cent.
+  const cents = exact.map(c => Math.floor(c + 1e-7))
+  const byRemainder = exact.map((_, i) => i).sort((a, b) => exact[b] - cents[b] - (exact[a] - cents[a]))
+  let missing = Math.round(sum * 100) - cents.reduce((a, b) => a + b, 0)
+  for (let k = 0; missing > 0 && k < byRemainder.length; k++, missing--) cents[byRemainder[k]]++
+  for (let k = byRemainder.length - 1; missing < 0 && k >= 0; k--, missing++) cents[byRemainder[k]]--
+  return cents.map(c => c / 100)
 }
