@@ -1,20 +1,20 @@
 /**
- * The luck score: how far the hero's all-in results ran from what their equities promised, as
- * Pokercraft Local gives it, worked out by Pokercraft Local's core (`LuckCalculator` in the equity
- * module).
+ * The luck score: how far the hero's all-in results ran from what their equities promised, worked
+ * out by Pokercraft Local's core (`LuckCalculator` in the equity module), as Pokercraft Local gives
+ * it.
  *
- * Each all-in is a coin weighted by the hero's equity. How many of them the hero wins then follows
- * a Poisson binomial distribution, which the core works out exactly (one convolution per all-in,
- * by FFT). The score is the share of that distribution at or below the number actually won, read
- * off the standard normal curve: +2 is a result only about 2.3% of the ways these all-ins could
- * have gone would beat, −2 one that about 97.7% of them would.
+ * Each all-in is a coin weighted by the hero's equity. How many of them the hero wins, W, then
+ * follows a Poisson binomial distribution, which the core works out exactly (by FFT). The score is
+ * the share of that distribution that did no better than the hero, read off the standard normal
+ * curve: +2 is a result only about 2.3% of the ways these all-ins could have gone would beat, −2
+ * one that about 97.7% of them would.
  *
- * Pokercraft Local's choices, kept so the two tools give the same number:
- *
- * - The share counts the number won itself, so a result right on expectation scores a little above
- *   0 (5 of 10 coinflips: +0.31; 50 of 100: +0.10), and winning every all-in scores +∞.
- * - A split counts as the share won (a two-way chop as half), and the core rounds the total down
- *   to whole wins, so a total a hair under a whole number (odd chips of rake) loses a win.
+ * W is a whole number, so many of those ways tie with the hero's result, and the share is a range:
+ * `lower` counts every tie as having done better, Pr(W < w); `upper` counts none, Pr(W ≤ w); and
+ * `middle`, the score shown, counts half (the mid-p value). The middle sits near 0 for a result on
+ * expectation and stays finite when every all-in was won or lost, where one end of the range is
+ * infinite. A split counts as the share won; the core spreads each whole win count over the half
+ * win either side of it, so a fractional total falls smoothly between its neighbours.
  *
  * What this side adds:
  *
@@ -28,10 +28,18 @@
 import type { AllInResult } from '../analysis/allIn'
 import { outcomeOf } from '../visualization/allInChart'
 
+/** The three luck scores, as plain numbers: see the module comment. Any of them can be infinite. */
+export interface LuckScoreRange {
+  lower: number
+  middle: number
+  upper: number
+}
+
 /** The parts of the core's `LuckCalculator` used here. */
 export interface LuckCalculatorLike {
   addResult(equity: number, actual: number): void
-  luckScore(): number
+  /** The core's `LuckScores` object, which has to be freed. */
+  luckScores(): LuckScoreRange & { free(): void }
   free(): void
 }
 
@@ -44,12 +52,8 @@ export function luckResult(r: AllInResult): { equity: number; actual: number } {
   }
 }
 
-/**
- * The luck score of these all-ins, or null when there is none to score. +∞ when every all-in was
- * won; −∞ when the result is too far below expectation to tell from impossible. Frees the
- * calculator.
- */
-export function luckScore(results: Iterable<AllInResult>, calculator: LuckCalculatorLike): number | null {
+/** The luck scores of these all-ins, or null when there is none to score. Frees the calculator. */
+export function luckScores(results: Iterable<AllInResult>, calculator: LuckCalculatorLike): LuckScoreRange | null {
   try {
     let added = 0
     for (const r of results) {
@@ -61,17 +65,23 @@ export function luckScore(results: Iterable<AllInResult>, calculator: LuckCalcul
         // Refused as impossible: see the module comment.
       }
     }
-    return added > 0 ? calculator.luckScore() : null
+    if (added === 0) return null
+    const scores = calculator.luckScores()
+    try {
+      return { lower: scores.lower, middle: scores.middle, upper: scores.upper }
+    } finally {
+      scores.free()
+    }
   } finally {
     calculator.free()
   }
 }
 
-/** Loads the equity module on this thread (once; it is small) and works out the luck score. */
-export async function computeLuckScore(results: Iterable<AllInResult>): Promise<number | null> {
+/** Loads the equity module on this thread (once; it is small) and works out the luck scores. */
+export async function computeLuckScores(results: Iterable<AllInResult>): Promise<LuckScoreRange | null> {
   const wasm = await import('../wasm/pokerlulu_equity')
   await wasm.default()
-  return luckScore(results, new wasm.LuckCalculator())
+  return luckScores(results, new wasm.LuckCalculator())
 }
 
 /**

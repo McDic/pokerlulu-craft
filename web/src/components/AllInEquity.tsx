@@ -13,7 +13,8 @@ import type { HeroHand } from '../analysis/heroResults'
 import type { AllInResult } from '../analysis/allIn'
 import type { AllInStore } from '../equity/allInStore'
 import { allInStore } from '../equity/allInStore'
-import { computeLuckScore, upperTail } from '../equity/luck'
+import type { LuckScoreRange } from '../equity/luck'
+import { computeLuckScores, upperTail } from '../equity/luck'
 import { useAllInEv } from '../equity/useAllInEv'
 import { allInCaption, bandAllIns, bandLabel, buildAllInFigure, OUTCOME_KEYS, OUTCOMES } from '../visualization/allInChart'
 import { PLOT_CONFIG } from '../visualization/plotConfig'
@@ -63,9 +64,17 @@ export function AllInEquity({ heroes, store = allInStore }: { heroes: HeroHand[]
       })
     )
     if (luck === 'failed') notes.push(t('chart.allIn.luckFailed'))
-    else if (typeof luck === 'number') {
+    else if (luck) {
+      // Signed, and never "-0.00": a result on expectation comes out of the core at about -3e-16.
       const score = new Intl.NumberFormat(lang, { signDisplay: 'exceptZero', minimumFractionDigits: 2, maximumFractionDigits: 2 })
-      notes.push(t('chart.allIn.luck', { score: score.format(luck), top: pct.format(upperTail(luck)) }))
+      notes.push(
+        t('chart.allIn.luck', {
+          score: score.format(luck.middle),
+          top: pct.format(upperTail(luck.middle)),
+          lower: score.format(luck.lower),
+          upper: score.format(luck.upper),
+        })
+      )
     }
   }
   if (allIn.found.unknown > 0) notes.push(t('chart.allIn.unknown', { count: allIn.found.unknown }))
@@ -142,12 +151,12 @@ export function AllInEquity({ heroes, store = allInStore }: { heroes: HeroHand[]
  * The luck score of these results (`equity/luck.ts`): undefined while it is being worked out or
  * when there is nothing to score, 'failed' if the equity module would not load.
  */
-function useLuckScore(results: ReadonlyMap<string, AllInResult> | null): number | 'failed' | undefined {
-  const [luck, setLuck] = useState<{ of: ReadonlyMap<string, AllInResult>; score: number | 'failed' | null } | null>(null)
+function useLuckScore(results: ReadonlyMap<string, AllInResult> | null): LuckScoreRange | 'failed' | undefined {
+  const [luck, setLuck] = useState<{ of: ReadonlyMap<string, AllInResult>; score: LuckScoreRange | 'failed' | null } | null>(null)
   useEffect(() => {
     if (!results) return
     let current = true
-    computeLuckScore(results.values()).then(
+    computeLuckScores(results.values()).then(
       score => current && setLuck({ of: results, score }),
       () => current && setLuck({ of: results, score: 'failed' })
     )

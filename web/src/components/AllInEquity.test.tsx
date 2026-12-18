@@ -14,10 +14,11 @@ import { createAllInStore } from '../equity/allInStore'
 import { AllInEquity } from './AllInEquity'
 
 vi.mock('./plot', () => ({ default: () => <div data-testid="plot" /> }))
-// jsdom cannot load the WebAssembly module: the score is stubbed, its "top" share is not.
+// jsdom cannot load the WebAssembly module: the scores are stubbed, their "top" share is not.
+const luck = vi.hoisted(() => ({ scores: { lower: 1.2, middle: 1.5, upper: 1.8 } }))
 vi.mock('../equity/luck', async original => ({
   ...(await original<typeof import('../equity/luck')>()),
-  computeLuckScore: async () => 1.5,
+  computeLuckScores: async () => luck.scores,
 }))
 
 const act = (seat: number, kind: Action['kind'], total: number): Action => ({ seat, kind, amount: total, total, allIn: true })
@@ -56,12 +57,22 @@ describe('AllInEquity', () => {
   })
 
   it('draws the chart, sums it up and gives the luck score once every all-in is worked out', async () => {
+    luck.scores = { lower: 1.2, middle: 1.5, upper: 1.8 }
     // An engine that answers at once: the hero holds 80% of the pot.
     const store = createAllInStore(async (spots, onResult) => spots.forEach((_, i) => onResult(i, [[0.8, 0.2]])))
     render(<AllInEquity heroes={[allIn('a', ['Kc', 'Kd'])]} store={store} />)
     expect(await screen.findByTestId('plot')).toBeTruthy()
     expect(screen.getByText(/^1 all-in hands: 1 won, 0 split, 0 lost\. Your equity in them adds up to 0\.8/)).toBeTruthy()
     // The normal curve above +1.5 is 6.7%.
-    expect(await screen.findByText('Luck score: +1.50 (top 6.7%)')).toBeTruthy()
+    expect(await screen.findByText('Luck score: +1.50 (top 6.7%), range +1.20 to +1.80')).toBeTruthy()
+  })
+
+  it('writes a score a hair below 0 as 0.00, and an infinite end of the range as such', async () => {
+    // A result on expectation comes out of the core at about -3e-16; one all-in, won, has no
+    // upper bound.
+    luck.scores = { lower: -0.84, middle: -2.78e-16, upper: Infinity }
+    const store = createAllInStore(async (spots, onResult) => spots.forEach((_, i) => onResult(i, [[0.8, 0.2]])))
+    render(<AllInEquity heroes={[allIn('a', ['Kc', 'Kd'])]} store={store} />)
+    expect(await screen.findByText('Luck score: 0.00 (top 50.0%), range -0.84 to +∞')).toBeTruthy()
   })
 })
