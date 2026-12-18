@@ -9,7 +9,7 @@
  *                            these two is your rake bill, drawn where you can see it grow.
  *
  * The showdown view splits "Net won" into the hands you took to showdown and the rest — the blue
- * and red lines of cash-game trackers. The two add up to the green line.
+ * and red lines of cash-game trackers. The two add up to the green line, to the cent.
  *
  * The all-in EV view replaces each all-in's result with its expected value (see
  * `analysis/allIn.ts`).
@@ -30,7 +30,9 @@
  * One tooltip covers every line at the hovered hand (Plotly's "x unified" hover), so the gap
  * between two lines can be read off directly. That needs a point on every line at every hand:
  * the showdown and non-showdown lines carry the hands that are not theirs as flat steps, and say
- * nothing about such a hand in their row. The hand's date and stakes, shared by all lines, head
+ * nothing about such a hand in their row. (In bb, the showdown line and the by-street parts can
+ * move by a cent on such a hand: they are rounded so that they add up exactly to the line they
+ * split.) The hand's date and stakes, shared by all lines, head
  * the tooltip from an invisible trace on a hidden axis of its own, so that it neither stretches
  * the y axis nor counts as a line.
  */
@@ -176,19 +178,10 @@ export function buildProfitFigure(
     signDisplay: 'exceptZero',
   })
   const total = new Intl.NumberFormat(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits })
-  if (view === 'streets' && unit === 'bb') {
-    // Rounded one by one, the five parts could miss their sum by a cent; rounded together they
-    // add up to it at every hand, in the lines and in the tooltip. Chips are whole: exact already.
-    const lines = [...parts.values()]
-    nonShowdown.y.forEach((sum, i) => {
-      const cents = roundToSum(lines.map(series => series.custom[i][1]), sum)
-      lines.forEach((series, k) => {
-        series.y[i] = cents[k]
-        series.custom[i][1] = cents[k]
-      })
-      nonShowdown.custom[i][1] = sum
-    })
-  }
+  // Lines that split another add up to it to the cent. The non-showdown line keeps its own
+  // rounding, so it is the same line in the showdown view and the by-street view.
+  if (view === 'streets' && unit === 'bb') roundTogether([...parts.values()], nonShowdown)
+  if (view === 'showdown' && unit === 'bb') takeTheRest(showdown, nonShowdown, net)
   // The axis counts in the unit of the lines it draws: net is not drawn in the by-street view.
   const all = view === 'streets' ? [nonShowdown, ...parts.values()] : [net, beforeRake, showdown, nonShowdown, ev]
   // A loop, not Math.max(...): one argument per point overflows the call stack past ~100k hands.
@@ -330,14 +323,53 @@ export const END_KEYS = {
   river: 'chart.profit.end.river',
 } as const satisfies Record<EndPart, TranslationKey>
 
+/**
+ * To the cent, a half away from zero: the way `Intl.NumberFormat` rounds the tooltip's figures, so
+ * a line and its tooltip agree (Math.round alone takes -0.125 to -0.12, the tooltip to -0.13).
+ * Never -0, which the tooltip would write "-0.00".
+ */
 function round(v: number): number {
-  return Math.round(v * 100) / 100
+  return (Math.sign(v) * Math.round(Math.abs(v) * 100)) / 100 || 0
+}
+
+/**
+ * Lines that split `whole` between them, rounded together: rounded one by one they could miss it
+ * by a cent (three parts of -0.333 round to -0.33 each, -0.99 against -1.00); rounded together
+ * they add up to it at every hand, in the lines and in the tooltip. Only bb need it: chips are
+ * whole, exact already.
+ */
+function roundTogether(lines: readonly Series[], whole: Series): void {
+  whole.y.forEach((sum, i) => {
+    const cents = roundToSum(lines.map(series => series.custom[i][1]), sum)
+    lines.forEach((series, k) => {
+      series.y[i] = cents[k]
+      series.custom[i][1] = cents[k]
+    })
+    whole.custom[i][1] = sum
+  })
+}
+
+/**
+ * `rest` made the cents `whole` has over `other`, so the two add up to it at every hand, in the
+ * lines and in the tooltip, while `other` keeps its own rounding. `rest` stays within a cent of
+ * its own value: `whole` and `other` are each off by half a cent at most. Only bb need it.
+ */
+function takeTheRest(rest: Series, other: Series, whole: Series): void {
+  whole.y.forEach((sum, i) => {
+    const cents = Math.round(sum * 100) - Math.round(other.y[i] * 100)
+    rest.y[i] = cents / 100 || 0
+    rest.custom[i][1] = rest.y[i]
+    other.custom[i][1] = other.y[i]
+    whole.custom[i][1] = sum
+  })
 }
 
 /**
  * `parts` rounded to cents so that they add up to `sum` (already rounded to cents): each part is
  * rounded down, then the cents still missing go to the parts with the largest remainders (or, the
- * other way round, are taken from the smallest). Each part stays within a cent of its own value.
+ * other way round, are taken from the smallest). Each part stays within a cent of its own value
+ * as long as `sum` is within a cent of the parts' total, as their total rounded is; given a `sum`
+ * further off, the parts make up the difference and leave that bound.
  */
 export function roundToSum(parts: readonly number[], sum: number): number[] {
   const exact = parts.map(p => p * 100)
