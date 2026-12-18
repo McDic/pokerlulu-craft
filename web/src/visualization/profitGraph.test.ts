@@ -147,6 +147,10 @@ describe('profit graph, showdown view', () => {
     const line = (name: string) => fig.traces.find(d => d.name === name) as unknown as { y: number[]; customdata: string[][] }
     const net = line('Net won (rebuilt)').y
     expect(net).toEqual([-0.33, -0.67])
+    // The non-showdown line keeps its own rounding; the showdown line takes the cent left over,
+    // even on a hand that is not its own.
+    expect(line('Non-showdown').y).toEqual([0, -0.33])
+    expect(line('Showdown').y).toEqual([-0.33, -0.34])
     line('Showdown').y.forEach((y, i) => expect(y + line('Non-showdown').y[i]).toBeCloseTo(net[i], 10))
     // The tooltip's running totals are the drawn values.
     const totals = (name: string) => line(name).customdata.map(row => row[1])
@@ -207,6 +211,76 @@ describe('profit graph, by-street view', () => {
   })
 })
 
+describe('profit graph, rounding to the cent', () => {
+  const players = [1, 2].map((seat): Player => ({ seat, name: `Player${seat}`, position: null, stack: 10_000, cards: null }))
+  const act = (seat: number, kind: Action['kind'], amount = 0): Action => ({ seat, kind, amount, total: amount, allIn: false })
+  const limped = [act(2, 'call', 500), act(1, 'check')]
+  const ends = {
+    showdown: { preflop: limped },
+    blinds: { preflop: [act(2, 'raise', 3_000), act(1, 'fold')] },
+    flop: { preflop: limped, flop: [act(1, 'check'), act(2, 'bet', 2_000), act(1, 'fold')] },
+  }
+  const at = (id: string, net: number, bb: number, end: keyof typeof ends): HeroHand => ({
+    ...entry(id, net),
+    hand: testHand({ id, players, sb: bb / 2, bb, streets: { flop: [], turn: [], river: [], ...ends[end] } }),
+  })
+  type Line = { uid: string; y: number[]; customdata: string[][] }
+  const linesOf = (heroes: HeroHand[], view: 'rake' | 'showdown' | 'streets') =>
+    buildProfitFigure(heroes, 'bb', i18n.t, view).traces.slice(1) as unknown as Line[]
+  const uid = (lines: Line[], id: string) => lines.find(l => l.uid === id)!
+  const cents = (v: number) => Math.round(v * 100)
+
+  it('rounds a half cent away from zero, as the tooltip does, and never draws -0', () => {
+    // -0.125 bb and -0.005 bb, both at showdown.
+    for (const view of ['rake', 'showdown'] as const) {
+      const lines = linesOf([at('a', -125, 1_000, 'showdown'), at('b', -5, 1_000, 'showdown')], view)
+      expect(uid(lines, 'net').y).toEqual([-0.13, -0.13])
+      expect(uid(lines, 'net').customdata.map(row => row[1])).toEqual(['-0.13', '-0.13'])
+    }
+    const lines = linesOf([at('a', -5, 1_000, 'showdown')], 'showdown')
+    expect(uid(lines, 'net').customdata[0][1]).toBe('-0.01')
+    expect(uid(lines, 'showdown').customdata[0][1]).toBe('-0.01')
+    expect(Object.is(uid(lines, 'nonShowdown').y[0], -0)).toBe(false)
+  })
+
+  it('keeps every split adding up and every line within a cent, in both views, on random hands', () => {
+    // A seeded generator (mulberry32), so a failure can be replayed.
+    let seed = 20261218
+    const random = () => {
+      seed = (seed + 0x6d2b79f5) | 0
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+    const kinds = Object.keys(ends) as Array<keyof typeof ends>
+    const hands = Array.from({ length: 400 }, (_, i) => {
+      const bb = [1_000, 3_000, 7_000][Math.floor(random() * 3)]
+      return at(`h${i}`, Math.round((random() - 0.5) * 20 * bb), bb, kinds[Math.floor(random() * 3)])
+    })
+    const showdownView = linesOf(hands, 'showdown')
+    const streetsView = linesOf(hands, 'streets')
+    // The exact running totals, worked out here on their own.
+    let exactShowdown = 0
+    let exactNonShowdown = 0
+    hands.forEach((h, i) => {
+      const amount = h.net / h.hand.bb
+      if (h.hand.streets.flop.length === 0 && h.hand.streets.preflop.at(-1)?.kind !== 'fold') exactShowdown += amount
+      else exactNonShowdown += amount
+      const [net, showdown, nonShowdown] = ['net', 'showdown', 'nonShowdown'].map(id => uid(showdownView, id))
+      expect(cents(showdown.y[i]) + cents(nonShowdown.y[i])).toBe(cents(net.y[i]))
+      expect(Number(showdown.customdata[i][1]) + Number(nonShowdown.customdata[i][1])).toBeCloseTo(Number(net.customdata[i][1]), 9)
+      expect(Math.abs(showdown.y[i] - exactShowdown)).toBeLessThanOrEqual(0.01 + 1e-9)
+      expect(Math.abs(nonShowdown.y[i] - exactNonShowdown)).toBeLessThanOrEqual(0.005 + 1e-9)
+      // The same non-showdown line in the by-street view, which its parts add up to.
+      const streetsLine = uid(streetsView, 'nonShowdown')
+      expect(streetsLine.y[i]).toBe(nonShowdown.y[i])
+      expect(streetsLine.customdata[i][1]).toBe(nonShowdown.customdata[i][1])
+      const parts = streetsView.filter(l => l.uid.startsWith('end-'))
+      expect(parts.reduce((s, l) => s + cents(l.y[i]), 0)).toBe(cents(streetsLine.y[i]))
+    })
+  })
+})
+
 describe('profit graph, by-street view, at any stake', () => {
   const players = [1, 2].map((seat): Player => ({ seat, name: `Player${seat}`, position: null, stack: 10_000, cards: null }))
   const act = (seat: number, kind: Action['kind'], amount = 0): Action => ({ seat, kind, amount, total: amount, allIn: false })
@@ -244,6 +318,13 @@ describe('profit graph, by-street view, at any stake', () => {
 
   it("draws the same non-showdown line as the showdown view", () => {
     expect(line('nonShowdown').y).toEqual(linesOf('showdown').find(l => l.uid === 'nonShowdown')!.y)
+    // Even where net has a cent over: -0.334 at showdown and -0.334 not, -0.67 in all.
+    const pair = [at('sd', -334, { preflop: limped }), at('fold', -334, { preflop: [act(2, 'raise', 3_000), act(1, 'fold')] })]
+    const nonShowdownIn = (view: 'streets' | 'showdown') =>
+      (buildProfitFigure(pair, 'bb', i18n.t, view).traces.slice(1) as unknown as Line[]).find(l => l.uid === 'nonShowdown')!
+    expect(nonShowdownIn('showdown').y).toEqual([0, -0.33])
+    expect(nonShowdownIn('streets').y).toEqual([0, -0.33])
+    expect(nonShowdownIn('showdown').customdata.map(row => row[1])).toEqual(nonShowdownIn('streets').customdata.map(row => row[1]))
   })
 
   it('leaves a fold with nothing in out of the table: it costs nothing', () => {
