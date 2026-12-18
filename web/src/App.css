@@ -103,6 +103,10 @@ details.panel[open] > summary {
 .muted {
   color: #888;
 }
+.note.warn,
+.stat-sub.warn {
+  color: #fcd34d;
+}
 
 /* Loader */
 .upload-zone {

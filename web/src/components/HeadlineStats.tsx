@@ -8,7 +8,8 @@
 import { useTranslation } from 'react-i18next'
 import type { Headline } from '../analysis/heroResults'
 
-export function HeadlineStats({ stats }: { stats: Headline }) {
+/** `leftOut`: hands left out for safety (see importer/dataset.ts), said on the hands card. */
+export function HeadlineStats({ stats, leftOut }: { stats: Headline; leftOut: number }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.resolvedLanguage ?? 'en'
   const int = new Intl.NumberFormat(lang, { maximumFractionDigits: 0 })
@@ -36,7 +37,8 @@ export function HeadlineStats({ stats }: { stats: Headline }) {
     <section className="panel">
       <h2>{t('headline.title')}</h2>
       <div className="stat-grid">
-        <Card label={t('headline.hands')} value={int.format(stats.hands)} />
+        <Card label={t('headline.hands')} value={int.format(stats.hands)} subTone="warn"
+          sub={leftOut > 0 ? t('headline.handsLeftOut', { hands: int.format(leftOut) }) : undefined} />
         <Card label={t('headline.period')} value={`${date(stats.firstAt)} – ${date(stats.lastAt)}`}
           sub={t('headline.sessionsSub', { sessions: int.format(stats.sessions), stakes })} small />
         <Card label={t('headline.net')} value={signedCompact.format(stats.netChips)} tone={tone(stats.netChips)}
@@ -69,6 +71,7 @@ function Card({
   exact,
   sub,
   tone = '',
+  subTone = '',
   small = false,
 }: {
   label: string
@@ -77,6 +80,7 @@ function Card({
   exact?: string
   sub?: string
   tone?: string
+  subTone?: string
   small?: boolean
 }) {
   return (
@@ -84,7 +88,7 @@ function Card({
       <div className="stat-label">{label}</div>
       <div className={`stat-value ${tone} ${small ? 'small' : ''}`}>{value}</div>
       {exact && exact !== value && <div className="stat-exact">{exact}</div>}
-      {sub && <div className="stat-sub">{sub}</div>}
+      {sub && <div className={`stat-sub ${subTone}`}>{sub}</div>}
     </div>
   )
 }

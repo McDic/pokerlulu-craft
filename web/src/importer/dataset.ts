@@ -4,48 +4,69 @@
  * Loading is additive: each drop adds its hands to what is already loaded. A hand id seen before
  * keeps its first copy, and the second copy must be the same text. Pokerlulu writes a finished
  * hand once, so two zips that overlap in time hold identical copies of the hands they share.
+ *
+ * A hand whose text could not be read, or failed a consistency check, is left out of every
+ * number, and the import report says how many. Ring game hands do not depend on each other, so
+ * leaving one out keeps every other hand exact, where counting it could make every total wrong.
  */
 
 import type { HandHistory } from '../format/handHistory'
 import type { HandEntry } from './loadFiles'
 import type { Exclusion } from './handText'
-import type { ImportWarning } from './warnings'
+import { CONSISTENCY_CODES, type ImportWarning } from './warnings'
+
+/** Why a hand that was read is not in the numbers. */
+export type LeftOut =
+  | Exclusion
+  /** Its text could not be read in full, or failed a consistency check (`CONSISTENCY_CODES`). */
+  | 'failedChecks'
+
+/** Whether a hand's numbers can be trusted: read in full, and every check passed. */
+export function passesChecks(entry: HandEntry): boolean {
+  return entry.hand !== null && !entry.warnings.some(w => CONSISTENCY_CODES.includes(w.code))
+}
+
+/** Whether a hand goes into the numbers. */
+function counts(entry: HandEntry): boolean {
+  return entry.excluded === null && passesChecks(entry)
+}
 
 export interface Merge {
   entries: ReadonlyMap<string, HandEntry>
-  /** Hands not loaded before. Only hands that count: none left out, none unreadable. */
+  /** Hands not loaded before. Only hands that count: none left out. */
   added: number
   /** Hands that were already loaded; again only hands that count. */
   duplicates: number
-  /** Repeated hands whose text differs from the copy already loaded. */
-  warnings: ImportWarning[]
 }
 
-/** Adds `incoming` to `existing`, without changing either. */
+/**
+ * Adds `incoming` to `existing`, without changing either. A repeated hand whose text differs from
+ * the copy already loaded gets a `duplicateMismatch` warning on that copy, which leaves it out:
+ * there is no telling which of the two is right.
+ */
 export function mergeEntries(existing: ReadonlyMap<string, HandEntry>, incoming: readonly HandEntry[]): Merge {
   const entries = new Map(existing)
-  const warnings: ImportWarning[] = []
   let added = 0
   let duplicates = 0
   for (const entry of incoming) {
-    const counts = entry.hand !== null && entry.excluded === null
     const known = entries.get(entry.id)
     if (!known) {
       entries.set(entry.id, entry)
-      if (counts) added++
+      if (counts(entry)) added++
       continue
     }
-    if (counts) duplicates++
-    if (known.text !== entry.text) {
-      warnings.push({
-        code: 'duplicateMismatch',
-        file: entry.source,
-        handId: entry.id,
-        detail: `differs from the copy in ${known.source}`,
-      })
+    if (counts(entry)) duplicates++
+    if (known.text === entry.text) continue
+    const warning: ImportWarning = {
+      code: 'duplicateMismatch',
+      file: entry.source,
+      handId: entry.id,
+      detail: `differs from the copy in ${known.source}`,
     }
+    const same = (w: ImportWarning) => w.code === warning.code && w.file === warning.file && w.detail === warning.detail
+    if (!known.warnings.some(same)) entries.set(entry.id, { ...known, warnings: [...known.warnings, warning] })
   }
-  return { entries, added, duplicates, warnings }
+  return { entries, added, duplicates }
 }
 
 export interface HeroName {
@@ -56,8 +77,8 @@ export interface HeroName {
 export interface Dataset {
   /** Every hand that counts, in the order it was played. The source of every number. */
   hands: HandHistory[]
-  /** Hands read but left out on purpose, by reason. */
-  excluded: Record<Exclusion, number>
+  /** Hands read but left out, by reason. */
+  excluded: Record<LeftOut, number>
   /** The names the hands deal the hero's cards to, most hands first. */
   heroes: HeroName[]
   /** Problems found in the hands, plus `multipleHeroes` when there is more than one hero name. */
@@ -71,14 +92,20 @@ export function compareHands(a: HandHistory, b: HandHistory): number {
 
 export function buildDataset(entries: Iterable<HandEntry>): Dataset {
   const hands: HandHistory[] = []
-  const excluded: Record<Exclusion, number> = { twoMaxTable: 0, otherGame: 0 }
+  const excluded: Record<LeftOut, number> = { twoMaxTable: 0, otherGame: 0, failedChecks: 0 }
   const heroCounts = new Map<string, number>()
   const warnings: ImportWarning[] = []
   for (const entry of entries) {
-    warnings.push(...entry.warnings)
-    if (entry.excluded) excluded[entry.excluded]++
+    for (const w of entry.warnings) warnings.push(w)
+    if (entry.excluded) {
+      excluded[entry.excluded]++
+      continue
+    }
     const hand = entry.hand
-    if (!hand || entry.excluded) continue
+    if (!hand || !passesChecks(entry)) {
+      excluded.failedChecks++
+      continue
+    }
     hands.push(hand)
     const name = hand.players.find(p => p.seat === hand.heroSeat)?.name ?? ''
     heroCounts.set(name, (heroCounts.get(name) ?? 0) + 1)

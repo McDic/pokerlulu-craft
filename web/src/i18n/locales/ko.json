@@ -24,6 +24,7 @@
   "report.heroes": "내 이름별 핸드 수: {{names}}.",
   "report.hero": "{{name}} ({{hands}})",
   "report.excluded.twoMaxTable": "제외한 2인 테이블 핸드: {{hands}}개. 더 큰 테이블에서 둘만 남은 핸드는 그대로 셉니다.",
+  "report.excluded.failedChecks": "안전을 위해 제외한 핸드: {{hands}}개. 텍스트를 읽을 수 없었거나 숫자가 맞지 않았으며, 이유는 아래 경고에 있습니다. 링 게임 핸드는 서로 독립적이라 나머지 핸드는 그대로 셉니다.",
   "report.noWarnings": "모든 핸드를 읽었고 정합성 검사를 통과했습니다.",
 
   "warning.fileUnreadable": "파일을 읽을 수 없음",
@@ -41,6 +42,7 @@
 
   "headline.title": "주요 지표",
   "headline.hands": "핸드",
+  "headline.handsLeftOut": "안전을 위해 제외: {{hands}}개 (불러오기 결과 참고)",
   "headline.period": "기간",
   "headline.sessionsSub": "세션 {{sessions}}개 · 스테이크 {{stakes}}",
   "headline.net": "순수익 (칩)",

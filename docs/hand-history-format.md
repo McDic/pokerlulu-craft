@@ -57,13 +57,14 @@ must be the same text, or the import report says so.
 
 - **2-max tables.** A two-handed pot at a six-max table still counts.
 - **Games other than no-limit hold'em**, which the parser has not been checked against.
+- **Hands that fail a check**, for safety (see below).
 
-Both are counted in the import report.
+Each is counted in the import report.
 
 ### Checks
 
 The text states several totals that its lines also imply. Each pair is compared, and a mismatch is
-reported with the hand rather than smoothed over:
+reported with the hand rather than smoothed over.
 
 | Check | Warning |
 |---|---|
@@ -72,6 +73,12 @@ reported with the hand rather than smoothed over:
 | Every summary seat line (blinds, button, folds, cards shown, amounts won) and the board agree with the hand | `summaryMismatch` |
 | Every action's wording (`calls`, `raises <by> to <to>`, `and is all-in`) agrees with what its chips did | `actionMismatch` |
 | Every line is understood | `unknownLine` |
+
+A hand that fails any check, or cannot be read in full, is left out of every number, and the
+import report says how many hands were left out and why. Ring game hands do not depend on each
+other, so the rest still count exactly. The same goes for a hand that appears twice with different
+text, since either copy could be the wrong one. The run-twice gap below is not a failure: it is
+filled exactly, and the hand counts.
 
 ## Conventions
 
@@ -149,7 +156,8 @@ does not come out of this pot, and the analysis keeps it out of every rate (see 
 
 Everything here was seen at regular no-limit hold'em tables. Pokerlulu has since replaced its
 1억/2억 table with a 1500만/3000만 deep stack table (400 bb minimum buy-in), whose hands have not
-been seen yet. If they are written differently, the import report will flag them.
+been seen yet. If they are written differently, the checks will catch it, and those hands will be
+left out and listed in the import report.
 
 - Pokerlulu rakes 2% of the pot, rounded down to a whole chip and capped at 10 big blinds per hand
   (10M chips at 500k/1M). Pots that reach the flop are always raked. A hand that ends before the

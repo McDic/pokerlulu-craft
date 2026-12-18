@@ -8,8 +8,7 @@
 
 import { useTranslation } from 'react-i18next'
 import type { TranslationKey } from '../i18n'
-import type { HeroName } from '../importer/dataset'
-import type { Exclusion } from '../importer/handText'
+import type { HeroName, LeftOut } from '../importer/dataset'
 import type { FileKind, FileReport } from '../importer/loadFiles'
 import type { ImportWarning } from '../importer/warnings'
 import { groupWarnings, WARNING_KEYS } from '../importer/warnings'
@@ -21,17 +20,19 @@ const KIND_KEYS: Record<FileKind, TranslationKey> = {
 }
 
 /**
- * A note for each exclusion that has no warning of its own. Other games are listed among the
- * warnings, with the game each hand names, so they need no note.
+ * A note for each reason hands were left out, except other games: those are listed among the
+ * warnings, with the game each hand names, so they need no note. Hands left out for safety have
+ * warnings too, but the note is what says they are not in the numbers.
  */
-const EXCLUSION_KEYS: Partial<Record<Exclusion, TranslationKey>> = {
+const EXCLUSION_KEYS: Partial<Record<LeftOut, TranslationKey>> = {
   twoMaxTable: 'report.excluded.twoMaxTable',
+  failedChecks: 'report.excluded.failedChecks',
 }
 
 interface ImportReportProps {
   files: FileReport[]
   warnings: ImportWarning[]
-  excluded: Record<Exclusion, number>
+  excluded: Record<LeftOut, number>
   heroes: HeroName[]
 }
 
@@ -40,7 +41,7 @@ export function ImportReport({ files, warnings, excluded, heroes }: ImportReport
   const int = new Intl.NumberFormat(i18n.resolvedLanguage ?? 'en')
   if (files.length === 0) return null
   const groups = groupWarnings(warnings)
-  const notes = (Object.keys(excluded) as Exclusion[]).flatMap(k => {
+  const notes = (Object.keys(excluded) as LeftOut[]).flatMap(k => {
     const key = EXCLUSION_KEYS[k]
     return key && excluded[k] > 0 ? [{ k, key }] : []
   })
@@ -70,7 +71,7 @@ export function ImportReport({ files, warnings, excluded, heroes }: ImportReport
         </p>
       )}
       {notes.map(({ k, key }) => (
-        <p key={k} className="note">
+        <p key={k} className={k === 'failedChecks' ? 'note warn' : 'note'}>
           {t(key, { hands: int.format(excluded[k]) })}
         </p>
       ))}

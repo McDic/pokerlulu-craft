@@ -32,7 +32,7 @@ describe.skipIf(files.length === 0)('real Pokerlulu downloads', () => {
       const loaded = await loadBytes(file, new Uint8Array(readFileSync(file)))
       const merged = mergeEntries(entries, loaded.entries)
       entries = merged.entries
-      const groups = groupWarnings([...loaded.warnings, ...merged.warnings])
+      const groups = groupWarnings(loaded.warnings)
       process.stdout.write(`${file}: ${JSON.stringify({ files: loaded.files, warnings: groups })}\n`)
       expect(groups.filter(g => CONSISTENCY_CODES.includes(g.code) || g.code === 'fileUnreadable')).toEqual([])
     }
@@ -54,5 +54,6 @@ describe.skipIf(files.length === 0)('real Pokerlulu downloads', () => {
     )
     // Consistency checks: these must never fire on real data.
     expect(groups.filter(g => CONSISTENCY_CODES.includes(g.code))).toEqual([])
+    expect(data.excluded.failedChecks).toBe(0)
   }, 120_000)
 })

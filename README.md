@@ -16,8 +16,9 @@ hands are never uploaded.
   more than one is counted once. Korean table names, file names and nicknames are read as UTF-8.
 - **Own hand history format** ([spec](docs/hand-history-format.md)): stakes, seats and positions,
   stacks, posts (blinds, entry posts), every action by street, the board, and settlement with rake
-  and jackpot fee. Every hand is checked against the totals its text states, and anything that does
-  not add up is listed in the import report.
+  and jackpot fee. Every hand is checked against the totals its text states. A hand that does not
+  add up is left out of every number and listed in the import report; ring game hands are
+  independent, so the rest still count.
 - **2-max tables are left out.** Two-handed pots at bigger tables still count.
 - **Profit graph**: cumulative result in bb or chips. The rake view adds a before-rake line. The
   showdown view splits the result into hands taken to showdown and the rest. The all-in EV view

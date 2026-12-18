@@ -99,4 +99,19 @@ describe('App', () => {
     expect(screen.getByText('홀덤 1_261201_2100.txt · #1000000000000000002 · Omaha Pot Limit')).toBeTruthy()
     expect(screen.queryByText(/^Hands left out/)).toBeNull()
   })
+
+  it('leaves a hand whose text does not add up out of every number, and says so', async () => {
+    const zip = new JSZip()
+    zip.file('홀덤 1_261201_2100.txt', sessionFile(SHOWDOWN.replace('Total pot 3,450', 'Total pot 3,500'), ENTRY_POST))
+    const bytes = await zip.generateAsync({ type: 'uint8array' })
+    render(<App />)
+    await load(new File([bytes as Uint8Array<ArrayBuffer>], 'PokerLulu.zip', { type: 'application/zip' }))
+    await waitFor(() => expect(screen.getByText('Headline numbers')).toBeTruthy())
+    expect(screen.getByText(/^Hands left out for safety: 1\./)).toBeTruthy()
+    expect(screen.getByText('left out for safety: 1 (see the import report)')).toBeTruthy()
+    expect(screen.getByText('Chips put in do not add up to the stated pot')).toBeTruthy()
+    // Only the hand that adds up: +200 with the raise.
+    expect(screen.getByText('+200')).toBeTruthy()
+    expect(screen.getByText('last load: 1 new hands, 0 already loaded')).toBeTruthy()
+  })
 })

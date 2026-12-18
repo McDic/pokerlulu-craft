@@ -52,7 +52,7 @@ function App() {
         setEntries(merged.entries)
         // Hands are merged by id; a file dropped again must not list itself or its warnings twice.
         setFiles(prev => addNew(prev, result.files))
-        setFileWarnings(prev => addNew(prev, [...result.warnings, ...merged.warnings]))
+        setFileWarnings(prev => addNew(prev, result.warnings))
         setLastImport({ added: merged.added, duplicates: merged.duplicates })
       } finally {
         setBusy(false)
@@ -87,7 +87,7 @@ function App() {
 
       {heroes.length > 0 && (
         <ErrorBoundary labelKey="errorBoundary.label.results" resetKeys={[heroes]}>
-          <HeadlineStats stats={stats} />
+          <HeadlineStats stats={stats} leftOut={data.excluded.failedChecks} />
           <Suspense fallback={<p className="panel note">{t('chart.loading')}</p>}>
             <ProfitGraph heroes={heroes} />
             <Breakdowns heroes={heroes} />

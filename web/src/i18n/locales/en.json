@@ -24,6 +24,7 @@
   "report.heroes": "Hands dealt to you, by name: {{names}}.",
   "report.hero": "{{name}} ({{hands}})",
   "report.excluded.twoMaxTable": "Hands left out from 2-max tables: {{hands}}. Two-handed pots at bigger tables still count.",
+  "report.excluded.failedChecks": "Hands left out for safety: {{hands}}. Their text could not be read, or did not add up; the warnings below say why. Ring game hands do not depend on each other, so every other hand still counts.",
   "report.noWarnings": "Every hand was read and passed the consistency checks.",
 
   "warning.fileUnreadable": "File could not be read",
@@ -41,6 +42,7 @@
 
   "headline.title": "Headline numbers",
   "headline.hands": "Hands",
+  "headline.handsLeftOut": "left out for safety: {{hands}} (see the import report)",
   "headline.period": "Period",
   "headline.sessionsSub": "{{sessions}} sessions · stakes {{stakes}}",
   "headline.net": "Net won (chips)",

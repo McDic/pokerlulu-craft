@@ -4,8 +4,9 @@
  * Import never throws on bad data: it keeps everything it could read and says what it could not.
  * Several codes are *consistency checks* rather than failures. `potMismatch` means the chips the
  * hand's actions put in do not add up to the pot its summary states, which is the signal that the
- * parser misread something. They are surfaced, not hidden, because a quietly wrong number is the
- * one failure this tool exists to avoid.
+ * parser misread something. A hand that fails one is left out of every number and listed in the
+ * import report, never hidden, because a quietly wrong number is the one failure this tool exists
+ * to avoid.
  */
 
 import type { TranslationKey } from '../i18n'
@@ -46,7 +47,11 @@ export const WARNING_KEYS: Record<WarningCode, TranslationKey> = {
   multipleHeroes: 'warning.multipleHeroes',
 }
 
-/** Codes that mean the parser misread a hand. The real-data test fails on any of them. */
+/**
+ * Codes that mean the parser misread a hand, or the text is not to be trusted. A hand with any of
+ * them is left out of every number (see importer/dataset.ts); the real-data test fails on any.
+ * `unloggedPayout` is not one: it is a known gap in the text, filled exactly.
+ */
 export const CONSISTENCY_CODES: readonly WarningCode[] = [
   'handUnreadable',
   'heroNotFound',
