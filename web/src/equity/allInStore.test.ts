@@ -56,7 +56,7 @@ describe('allInStore', () => {
 
     runs[0].finish()
     await settle()
-    expect([...store.getSnapshot().shares.keys()].sort()).toEqual(['a', 'b'])
+    expect([...store.getSnapshot().shares.keys()].sort()).toEqual(['a@0', 'b@0'])
     // A third reader asking later finds them done.
     store.want([spot('a')])
     await settle()
@@ -71,8 +71,8 @@ describe('allInStore', () => {
     store.want([spot('a'), spot('b')])
     await settle()
     runs[0].finish(['a'])
-    expect(store.getSnapshot().shares.has('a')).toBe(true)
-    expect(store.getSnapshot().shares.has('b')).toBe(false)
+    expect(store.getSnapshot().shares.has('a@0')).toBe(true)
+    expect(store.getSnapshot().shares.has('b@0')).toBe(false)
     expect(updates).toBe(1)
   })
 
@@ -88,7 +88,7 @@ describe('allInStore', () => {
     await settle()
     expect(runs[0].signal.aborted).toBe(true)
     expect(runs[1].ids).toEqual(['b', 'c'])
-    expect(store.getSnapshot().shares.has('a')).toBe(true)
+    expect(store.getSnapshot().shares.has('a@0')).toBe(true)
   })
 
   it('does not stop a run for a reader that leaves and comes back at once', async () => {
@@ -129,6 +129,39 @@ describe('allInStore', () => {
     await settle()
     expect(runs).toHaveLength(2)
     expect(store.getSnapshot().error).toBeNull()
+  })
+
+  it('keeps what a failed run worked out before it failed', async () => {
+    const { compute, runs } = fakeEngine()
+    const store = createAllInStore(compute)
+    store.want([spot('a'), spot('b')])
+    await settle()
+    runs[0].finish(['a'])
+    runs[0].fail('worker died')
+    await settle()
+    expect(store.getSnapshot().shares.has('a@0')).toBe(true)
+    expect(store.getSnapshot().shares.has('b@0')).toBe(false)
+    expect(store.getSnapshot().error).toBe('worker died')
+  })
+
+  it('keeps a result that arrives after its run was stopped: it is right either way', async () => {
+    const { compute, runs } = fakeEngine()
+    const store = createAllInStore(compute)
+    const stop = store.want([spot('a')])
+    await settle()
+    stop()
+    await settle()
+    expect(runs[0].signal.aborted).toBe(true)
+    runs[0].finish()
+    expect(store.getSnapshot().shares.has('a@0')).toBe(true)
+  })
+
+  it('keeps a hand seen from another account apart: the shares are in hero-first order', async () => {
+    const { compute, runs } = fakeEngine()
+    const store = createAllInStore(compute)
+    store.want([spot('a'), { ...spot('a'), seats: [1, 0] }])
+    await settle()
+    expect(runs[0].ids).toHaveLength(2)
   })
 
   it('asks for nothing where the browser cannot run the calculation', async () => {

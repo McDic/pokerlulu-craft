@@ -143,6 +143,33 @@ describe('allInEv', () => {
     // Rake not split exactly in proportion never takes the share over 1.
     expect(allInEv(spotWith(890), shares).shareWon).toBe(1)
   })
+
+  it('leaves a side pot only the hero is in out of equity and the share won, not out of the EV', () => {
+    // Seat 2 shoves 300; the hero raises to 1,000 and seat 0 calls, then folds to the hero's flop
+    // bet. The 1,400 over seat 2's 300 is the hero's alone: the 900 main pot is the contest.
+    const spotWith = (won: number) => {
+      const o = findAllIn(hand({
+        players: [{ seat: 0, cards: null }, { seat: 1, cards: ['7c', '2d'] }, { seat: 2, cards: ['As', 'Ad'] }],
+        invested: { 0: 1_000, 1: 1_000, 2: 300 },
+        won: { 1: won },
+        preflop: [act(2, 'raise', 300, 300), act(1, 'raise', 1_000, 1_000), act(0, 'call', 1_000, 1_000)],
+        flop: [act(1, 'bet', 2_000, 2_000), act(0, 'fold')],
+        board: RUNOUT,
+        rake: 46, // 2% of 2,300
+      }))
+      if (o.kind !== 'spot') throw new Error('expected a spot')
+      return o.spot
+    }
+    expect(spotWith(0).pots).toEqual([{ amount: 900, eligible: [0, 1] }, { amount: 1_400, eligible: [0] }])
+    const shares = [[0.08, 0.92], [1, 0]]
+    // Lost: the side pot back (1,372 after rake) and nothing of the main pot.
+    const lost = allInEv(spotWith(1_372), shares)
+    expect(lost.equity).toBeCloseTo(0.08)
+    expect(lost.shareWon).toBe(0)
+    expect(lost.ev).toBeCloseTo((0.08 * 900 + 1_400) * 0.98 - 1_000)
+    // Won: both pots, 2,254 after rake.
+    expect(allInEv(spotWith(2_254), shares).shareWon).toBeCloseTo(1)
+  })
 })
 
 describe('collectAllIns', () => {

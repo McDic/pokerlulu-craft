@@ -6,8 +6,9 @@
  *
  * - Readers say which spots they want (`want`) and withdraw when they stop showing them. The store
  *   computes the union, each hand once, one run at a time.
- * - Each hand's per-pot shares are kept for the session, by hand id: a hand never changes, so
- *   loading another file, or clearing and loading again, only computes hands not seen yet.
+ * - Each hand's per-pot shares are kept for the session, by hand and hero (`spotKey`): a hand
+ *   never changes, so loading another file, or clearing and loading again, only computes hands
+ *   not seen yet.
  * - Results are kept as they arrive. When the wanted set changes mid-run (a file was added, the
  *   data was cleared), the run stops and a new one starts for whatever is still missing; nothing
  *   already worked out is lost. When nobody wants anything, the run stops.
@@ -18,6 +19,7 @@
  */
 
 import type { AllInSpot } from '../analysis/allIn'
+import { spotKey } from '../analysis/allIn'
 import type { EquitySpot } from './engine'
 import { computeShares } from './pool'
 
@@ -29,7 +31,7 @@ export type ComputeShares = (
 ) => Promise<unknown>
 
 export interface AllInSnapshot {
-  /** Per-pot shares (`shares[pot][player]`) by hand id. */
+  /** Per-pot shares (`shares[pot][player]`) by `spotKey`: the hand, and whose hand it is. */
   shares: ReadonlyMap<string, number[][]>
   /** Why the last run failed; cleared when the next one starts. */
   error: string | null
@@ -63,14 +65,14 @@ export function createAllInStore(compute: ComputeShares, available = true): AllI
   function missing(): AllInSpot[] {
     const byId = new Map<string, AllInSpot>()
     for (const spots of requests.values()) {
-      for (const spot of spots) if (!snapshot.shares.has(spot.handId)) byId.set(spot.handId, spot)
+      for (const spot of spots) if (!snapshot.shares.has(spotKey(spot))) byId.set(spotKey(spot), spot)
     }
-    return [...byId.values()].sort((a, b) => a.handId.localeCompare(b.handId))
+    return [...byId.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, spot]) => spot)
   }
 
   function start(spots: AllInSpot[]): void {
     const controller = new AbortController()
-    const ids = spots.map(s => s.handId)
+    const ids = spots.map(spotKey)
     const current = { ids, controller }
     run = current
     if (snapshot.error !== null) publish({ ...snapshot, error: null })
@@ -152,7 +154,7 @@ export function createAllInStore(compute: ComputeShares, available = true): AllI
 
 function key(spots: readonly AllInSpot[]): string {
   return spots
-    .map(s => s.handId)
+    .map(spotKey)
     .sort()
     .join(',')
 }

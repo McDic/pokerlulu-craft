@@ -6,11 +6,18 @@
  * Each all-in is a coin weighted by the hero's equity. How many of them the hero wins then follows
  * a Poisson binomial distribution, which the core works out exactly (one convolution per all-in,
  * by FFT). The score is the share of that distribution at or below the number actually won, read
- * off the standard normal curve: 0 is as the cards promised, +2 is a result only about 2.3% of the
- * ways these all-ins could have gone would beat, −2 one that about 97.7% of them would.
+ * off the standard normal curve: +2 is a result only about 2.3% of the ways these all-ins could
+ * have gone would beat, −2 one that about 97.7% of them would.
  *
+ * Pokercraft Local's choices, kept so the two tools give the same number:
+ *
+ * - The share counts the number won itself, so a result right on expectation scores a little above
+ *   0 (5 of 10 coinflips: +0.31; 50 of 100: +0.10), and winning every all-in scores +∞.
  * - A split counts as the share won (a two-way chop as half), and the core rounds the total down
- *   to whole wins, as in Pokercraft Local.
+ *   to whole wins, so a total a hair under a whole number (odd chips of rake) loses a win.
+ *
+ * What this side adds:
+ *
  * - A share within 1% of all or nothing counts as all or nothing, the rule the chart's won and lost
  *   follow. The rake does not divide between pots exactly in proportion, so a hand that took
  *   everything can come out a hair under 1, which the core would refuse at 100% equity.
@@ -38,8 +45,9 @@ export function luckResult(r: AllInResult): { equity: number; actual: number } {
 }
 
 /**
- * The luck score of these all-ins, or null when there is none to score. Infinite when the result
- * is further out than the core can tell apart from certain. Frees the calculator.
+ * The luck score of these all-ins, or null when there is none to score. +∞ when every all-in was
+ * won; −∞ when the result is too far below expectation to tell from impossible. Frees the
+ * calculator.
  */
 export function luckScore(results: Iterable<AllInResult>, calculator: LuckCalculatorLike): number | null {
   try {

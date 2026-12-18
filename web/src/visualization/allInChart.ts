@@ -8,7 +8,11 @@
  *
  *   top     how many all-ins fell in each band: won above the middle, split across it, lost below.
  *   bottom  the same all-ins as shares of their band: lost at the bottom, split, won on top. The
- *           dashed diagonal is where the won part should start: at 30% equity, the top 30%.
+ *           dashed diagonal is the equity: lost plus half of split should reach it (at 30%
+ *           equity, 70% of the band). Without splits that is where won starts. With them it is
+ *           the split segment's middle: a hand run twice at equity e is won twice about e² of the
+ *           time, split 2e(1 − e) and lost (1 − e)², and (1 − e)² + e(1 − e) = 1 − e. Running it
+ *           twice is common on Pokerlulu, so the caption says so.
  *
  * Twenty bands, not ten: ten were too coarse to show where results run ahead of the cards when the
  * chart was built for Pokercraft Local.

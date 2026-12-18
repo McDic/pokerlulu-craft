@@ -11,6 +11,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { HeroHand } from '../analysis/heroResults'
 import type { AllInResult } from '../analysis/allIn'
+import type { AllInStore } from '../equity/allInStore'
+import { allInStore } from '../equity/allInStore'
 import { computeLuckScore, upperTail } from '../equity/luck'
 import { useAllInEv } from '../equity/useAllInEv'
 import { allInCaption, bandAllIns, bandLabel, buildAllInFigure, OUTCOME_KEYS, OUTCOMES } from '../visualization/allInChart'
@@ -19,13 +21,14 @@ import Plot from './plot'
 import { useNarrowScreen } from './useNarrowScreen'
 import { useSeen } from './useSeen'
 
-export function AllInEquity({ heroes }: { heroes: HeroHand[] }) {
+/** `store` is for tests; the app uses the one shared store. */
+export function AllInEquity({ heroes, store = allInStore }: { heroes: HeroHand[]; store?: AllInStore }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.resolvedLanguage ?? 'en'
   const narrow = useNarrowScreen()
   const section = useRef<HTMLElement>(null)
   const seen = useSeen(section)
-  const allIn = useAllInEv(heroes, seen)
+  const allIn = useAllInEv(heroes, seen, store)
 
   const results = allIn.status === 'done' ? allIn.results : null
   const bands = useMemo(() => (results ? bandAllIns(results.values()) : null), [results])

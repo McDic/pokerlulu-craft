@@ -70,6 +70,15 @@ export interface AllInSpot {
   rakeFraction: number
 }
 
+/**
+ * What a spot's equity results are kept under: the hand, and whose hand it is. The engine's shares
+ * are in "hero first" order, so the same hand seen from another account (loaded after clearing
+ * this one's) has other shares.
+ */
+export function spotKey(spot: AllInSpot): string {
+  return `${spot.handId}@${spot.seats[spot.heroIndex]}`
+}
+
 export type SpotOutcome =
   | { kind: 'spot'; spot: AllInSpot }
   | { kind: 'none' }
@@ -138,27 +147,44 @@ export function findAllIn(hand: HandHistory): SpotOutcome {
 export interface AllInResult {
   /** The hero's all-in EV for the hand, in chips, after rake. */
   ev: number
-  /** The hero's expected share of the pots the hero could win, before rake: 0 to 1. */
+  /** The hero's expected share of the pots the hero contested, before rake: 0 to 1. */
   equity: number
   /** The share of those pots the hero actually took, after rake: 0 to 1. */
   shareWon: number
 }
 
-/** The hero's EV from the equity engine's per-pot shares (`shares[pot][player]`). */
+/**
+ * The hero's EV from the equity engine's per-pot shares (`shares[pot][player]`).
+ *
+ * Equity and the share won are measured on the pots the hero contested: those the hero could win
+ * against someone. A side pot only the hero is in (the hero's own chips over everyone else's, plus
+ * what a player who folded left in it) was never at risk; counted, it would lift a lost all-in to
+ * a high equity and a split. It still counts in the EV, which is chips.
+ */
 export function allInEv(spot: AllInSpot, shares: number[][]): AllInResult {
   let expected = 0
-  let eligible = 0
+  let contested = 0
+  let expectedContested = 0
+  let own = 0
   spot.pots.forEach((pot, p) => {
-    expected += (shares[p]?.[spot.heroIndex] ?? 0) * pot.amount
-    if (pot.eligible.includes(spot.heroIndex)) eligible += pot.amount
+    const share = shares[p]?.[spot.heroIndex] ?? 0
+    expected += share * pot.amount
+    if (!pot.eligible.includes(spot.heroIndex)) return
+    if (pot.eligible.length === 1) {
+      own += pot.amount
+    } else {
+      contested += pot.amount
+      expectedContested += share * pot.amount
+    }
   })
-  const afterRake = eligible * (1 - spot.rakeFraction)
+  const kept = 1 - spot.rakeFraction
+  const afterRake = contested * kept
   return {
-    ev: expected * (1 - spot.rakeFraction) - spot.heroInvested,
-    equity: eligible > 0 ? expected / eligible : 0,
+    ev: expected * kept - spot.heroInvested,
+    equity: contested > 0 ? expectedContested / contested : 0,
     // Clamped: the rake is not split between pots exactly in proportion, so a pot won whole can
-    // come out a hair over 1.
-    shareWon: afterRake > 0 ? Math.min(1, Math.max(0, spot.heroWon / afterRake)) : 0,
+    // come out a hair over 1 (or a pot lost, a hair under 0).
+    shareWon: afterRake > 0 ? Math.min(1, Math.max(0, (spot.heroWon - own * kept) / afterRake)) : 0,
   }
 }
 

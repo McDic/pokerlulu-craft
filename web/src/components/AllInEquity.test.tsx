@@ -10,9 +10,15 @@ import { describe, expect, it, vi } from 'vitest'
 import type { HeroHand } from '../analysis/heroResults'
 import type { Action, Card } from '../format/handHistory'
 import { testHand } from '../test/hands'
+import { createAllInStore } from '../equity/allInStore'
 import { AllInEquity } from './AllInEquity'
 
 vi.mock('./plot', () => ({ default: () => <div data-testid="plot" /> }))
+// jsdom cannot load the WebAssembly module: the score is stubbed, its "top" share is not.
+vi.mock('../equity/luck', async original => ({
+  ...(await original<typeof import('../equity/luck')>()),
+  computeLuckScore: async () => 1.5,
+}))
 
 const act = (seat: number, kind: Action['kind'], total: number): Action => ({ seat, kind, amount: total, total, allIn: true })
 
@@ -47,5 +53,15 @@ describe('AllInEquity', () => {
     expect(screen.getByText(/cannot run the equity calculation/)).toBeTruthy()
     expect(screen.getByText(/^1 more all-in hands are not in the chart/)).toBeTruthy()
     expect(screen.queryByTestId('plot')).toBeNull()
+  })
+
+  it('draws the chart, sums it up and gives the luck score once every all-in is worked out', async () => {
+    // An engine that answers at once: the hero holds 80% of the pot.
+    const store = createAllInStore(async (spots, onResult) => spots.forEach((_, i) => onResult(i, [[0.8, 0.2]])))
+    render(<AllInEquity heroes={[allIn('a', ['Kc', 'Kd'])]} store={store} />)
+    expect(await screen.findByTestId('plot')).toBeTruthy()
+    expect(screen.getByText(/^1 all-in hands: 1 won, 0 split, 0 lost\. Your equity in them adds up to 0\.8/)).toBeTruthy()
+    // The normal curve above +1.5 is 6.7%.
+    expect(await screen.findByText('Luck score: +1.50 (top 6.7%)')).toBeTruthy()
   })
 })

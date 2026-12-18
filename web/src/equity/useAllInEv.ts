@@ -8,7 +8,7 @@
 
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import type { AllInResult, AllInSpots } from '../analysis/allIn'
-import { allInEv, collectAllIns } from '../analysis/allIn'
+import { allInEv, collectAllIns, spotKey } from '../analysis/allIn'
 import type { HeroHand } from '../analysis/heroResults'
 import type { AllInStore } from './allInStore'
 import { allInStore } from './allInStore'
@@ -32,11 +32,11 @@ export function useAllInEv(
     return store.want(found.spots)
   }, [active, store, found])
 
-  const done = useMemo(() => found.spots.filter(s => shares.has(s.handId)).length, [found, shares])
+  const done = useMemo(() => found.spots.filter(s => shares.has(spotKey(s))).length, [found, shares])
   const results = useMemo(() => {
     if (done < found.spots.length) return null
     const map = new Map<string, AllInResult>()
-    for (const spot of found.spots) map.set(spot.handId, allInEv(spot, shares.get(spot.handId)!))
+    for (const spot of found.spots) map.set(spot.handId, allInEv(spot, shares.get(spotKey(spot))!))
     return map
   }, [found, shares, done])
 
