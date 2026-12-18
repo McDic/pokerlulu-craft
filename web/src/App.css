@@ -326,14 +326,84 @@ details.panel[open] > summary {
   font-size: 0.75rem;
   font-weight: 400;
 }
-/* Square cells: as tall as it is wide plus the colour bar beneath, up to a laptop screen's height. */
+/* The starting-hand grids: one per position, three abreast (two rows at six-max), then two, then
+   one. The breakpoints keep every grid at least as wide as a phone's single one (about 316px),
+   desktop scrollbar included: three need 1120px of window, two need 800px. */
+.range-grids {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem 1.25rem;
+  margin-top: 0.5rem;
+}
+@media (max-width: 1119px) {
+  .range-grids {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 799px) {
+  .range-grids {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.range-panel {
+  margin: 0;
+}
+.range-panel figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5rem;
+  margin-bottom: 0.25rem;
+  font-size: 0.85rem;
+}
+.range-panel figcaption strong {
+  color: #eee;
+  font-size: 0.95rem;
+}
+/* Square: the cells are square and the grid has no colour bar of its own. */
 .range-grid {
   width: 100%;
-  max-width: 600px;
-  aspect-ratio: 600 / 668;
+  aspect-ratio: 1;
+}
+.range-grid-empty {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 1rem;
+  border: 1px dashed #333;
+  border-radius: 4px;
+  color: #888;
+  font-size: 0.85rem;
+  text-align: center;
+}
+/* The grids' shared colour scale. */
+.rate-scale {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  color: #aaa;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.rate-scale-name {
+  color: #ddd;
+  font-weight: 500;
+}
+.rate-scale-bar {
+  width: 12rem;
+  max-width: 50%;
+  height: 10px;
+  border-radius: 2px;
 }
 .range-table td {
   text-align: left;
+}
+.range-table caption {
+  text-align: left;
+  color: #ddd;
+  font-weight: 500;
+  padding: 0.5rem 0 0.25rem;
 }
 
 .footer {
