@@ -338,21 +338,24 @@ details.panel[open] > summary {
   font-weight: 500;
   text-align: left;
 }
-.postflop-table tbody tr:not(.group-head) th[scope='row'] {
-  font-weight: 400;
-}
+/* The rows under a grouping: indented, in regular weight ("All flops" stays bold). */
 .postflop-table tbody:not(.postflop-all) tr:not(.group-head) th[scope='row'] {
   padding-left: 1.5rem;
+  font-weight: 400;
 }
-/* On a phone the five columns fit without scrolling sideways once the padding is narrower. */
+/* On a phone the five columns fit without scrolling sideways once the padding is narrower and the
+   column names may take two lines. */
 @media (max-width: 640px) {
+  .postflop-table thead th {
+    white-space: normal;
+  }
   .postflop-table th,
   .postflop-table td {
-    padding-left: 0.4rem;
-    padding-right: 0.4rem;
+    padding-left: 0.3rem;
+    padding-right: 0.3rem;
   }
   .postflop-table tbody:not(.postflop-all) tr:not(.group-head) th[scope='row'] {
-    padding-left: 0.9rem;
+    padding-left: 0.8rem;
   }
   /* Row names may take two lines, so the numbers keep their room. */
   .postflop-table th[scope='row'] {

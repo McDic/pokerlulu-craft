@@ -54,7 +54,8 @@ describe('Postflop', () => {
     render(<Postflop heroes={heroHands(hands)} />)
     // 4 flops, 3 showdowns (2 won), 2 flops won. W$SD shows its 3 chances under the rate.
     expect(row('All flops')).toEqual(['4', '75.0%', '66.7%3', '50.0%'])
-    expect(screen.getByRole('columnheader', { name: 'Pot type' })).toBeTruthy()
+    // A grouping's name heads the rows under it.
+    expect(screen.getByRole('rowheader', { name: 'Pot type' })).toBeTruthy()
     expect(row('Single-raised')).toEqual(['4', '75.0%', '66.7%3', '50.0%'])
     expect(row('Heads-up IP')).toEqual(['4', '75.0%', '66.7%3', '50.0%'])
     expect(row('Preflop raiser')).toEqual(['4', '75.0%', '66.7%3', '50.0%'])

@@ -84,6 +84,41 @@ describe('flopSpot', () => {
     expect(flopSpot(hand(2, { preflop }, { board: BOARD }))).toEqual({ potType: 'srp', flopPosition: 'allIn', role: 'raiser' })
   })
 
+  it('calls the hero all in preflop too when only the hero still has chips: nobody to bet against', () => {
+    // The CO's shove is called by a hero who covers it: the hero has chips, but nobody to bet into.
+    const preflop = [fold(0), fold(1), raise(2, 9_000, true), fold(3), fold(4), call(5, 9_000)]
+    expect(flopSpot(hand(5, { preflop }, { board: BOARD }))).toEqual({ potType: 'srp', flopPosition: 'allIn', role: 'caller' })
+  })
+
+  it('calls a flop multiway when a third player went all in before it, though only two can bet', () => {
+    const preflop = [fold(0), fold(1), raise(2, 250), raise(3, 1_000, true), fold(4), call(5, 1_000), call(2, 1_000)]
+    expect(flopSpot(hand(2, { preflop, flop: [check(5), check(2)] }))?.flopPosition).toBe('multiway')
+  })
+
+  it('goes by who acts first on the flop, not by the names of the positions', () => {
+    // Heads-up behind a dead button the small blind is named BTN, yet acts first after the flop.
+    const deadButton = testHand({
+      id: 'dead-button',
+      buttonSeat: 3,
+      heroSeat: 4,
+      players: [
+        { seat: 4, name: 'Player4', position: 'BTN', stack: 10_000, cards: null },
+        { seat: 5, name: 'Player5', position: 'BB', stack: 10_000, cards: null },
+      ],
+      posts: [{ seat: 4, kind: 'sb', amount: 50 }, { seat: 5, kind: 'bb', amount: 100 }],
+      streets: { preflop: [raise(4, 250), call(5, 250)], flop: [check(4), check(5)], turn: [], river: [] },
+      board: FLOP,
+    })
+    expect(flopSpot(deadButton)?.flopPosition).toBe('oop')
+  })
+
+  it('does not count an entry post as a raise', () => {
+    // Seat 0 posted a big blind to be dealt in at once, then checked its option: still a limped pot.
+    const posted = hand(1, { preflop: [check(0), call(1, 100), fold(2), fold(3), fold(4), check(5)], flop: [check(5), check(0), check(1)] })
+    posted.posts.push({ seat: 0, kind: 'post', amount: 100 })
+    expect(flopSpot(posted)).toEqual({ potType: 'limped', flopPosition: 'multiway', role: 'limped' })
+  })
+
   it('sees no flop when the hero folded before it, or it was never dealt', () => {
     expect(flopSpot(hand(4, { preflop: [...coVsBb.slice(0, 4), fold(4), call(5, 250)], flop: [check(5), check(2)] }))).toBeNull()
     expect(flopSpot(hand(2, { preflop: [...foldsExcept(2).slice(0, 2), raise(2, 250), fold(3), fold(4), fold(5)] }, { board: [] }))).toBeNull()
@@ -108,6 +143,13 @@ describe('postflopRecord', () => {
       hand(2, { preflop: coVsBb, flop: [check(5), check(2)], turn: [check(5), check(2)], river: [check(5), check(2)] }, { board: BOARD, won: 0, net: -250 })
     )!
     expect(r).toMatchObject({ showdown: true, won: false })
+  })
+
+  it('counts a fold on the turn or the river as a flop seen, neither a showdown nor won', () => {
+    const turnFold = { flop: [check(5), check(2)], turn: [check(5), bet(2, 300), fold(5)] }
+    const riverFold = { ...turnFold, turn: [check(5), check(2)], river: [bet(5, 300), fold(2)] }
+    expect(postflopRecord(hand(5, { preflop: coVsBb, ...turnFold }, { board: [...FLOP, '9s'], net: -250 }))).toMatchObject({ showdown: false, won: false })
+    expect(postflopRecord(hand(2, { preflop: coVsBb, ...riverFold }, { board: BOARD, net: -250 }))).toMatchObject({ showdown: false, won: false })
   })
 
   it('counts a fold on the flop as a flop seen, neither a showdown nor won', () => {

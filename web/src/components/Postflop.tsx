@@ -93,7 +93,7 @@ export function Postflop({ heroes }: { heroes: HeroHand[] }) {
             {groups.map(({ grouping, title, prefix, rows }) => (
               <tbody key={grouping}>
                 <tr className="group-head">
-                  <th scope="colgroup" colSpan={COLUMNS}>
+                  <th scope="rowgroup" colSpan={COLUMNS}>
                     {t(title)}
                   </th>
                 </tr>
