@@ -1,5 +1,5 @@
 /**
- * The starting-hand grids: one per position side by side, or one for every position together.
+ * The starting-hand grids: one per position, side by side.
  *
  * Plotly is stubbed (it needs a real layout engine), as in App.test.tsx.
  */
@@ -59,12 +59,5 @@ describe('Preflop starting-hand grids', () => {
     // The big blind was limped to, not folded to: no chance to raise first in.
     expect(within(grids()[2]).getByText('Never came up from this position.')).toBeTruthy()
     expect(screen.getAllByTestId('plot')).toHaveLength(2)
-  })
-
-  it('draws one grid for every position together on request', () => {
-    render(<Preflop heroes={heroes} />)
-    fireEvent.click(screen.getByRole('button', { name: 'All positions' }))
-    expect(titles()).toEqual(['All positions'])
-    expect(within(grids()[0]).getByText(/2 of 3 hands/)).toBeTruthy()
   })
 })

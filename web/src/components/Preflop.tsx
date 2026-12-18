@@ -1,12 +1,11 @@
 /**
  * Preflop: the usual tracker statistics by position, then the 13×13 grid of how each starting
- * hand was played, one grid per position side by side (or one for every position together). All
- * are frequencies. The table-size filter at the top applies to everything.
+ * hand was played, one grid per position side by side. All are frequencies. The table-size
+ * filter at the top applies to everything.
  */
 
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Position } from '../format/handHistory'
 import type { HeroHand } from '../analysis/heroResults'
 import type { PreflopCounts } from '../analysis/preflop'
 import { countByCell, countByPosition, countRecords, preflopRecords, rate } from '../analysis/preflop'
@@ -23,9 +22,6 @@ const GRID_CONFIG = { ...PLOT_CONFIG, displayModeBar: false }
 
 /** Players dealt in, as a string for the control; `all` mixes every table size. */
 type TableSize = string
-
-/** One starting-hand grid per position, side by side, or one grid for every position together. */
-type GridView = 'each' | 'all'
 
 /** The colours of 0% to 100%, as every grid paints them. */
 const SCALE_GRADIENT = `linear-gradient(to right, ${SEQUENTIAL.map(([at, colour]) => `${colour} ${at * 100}%`).join(', ')})`
@@ -51,25 +47,21 @@ export function Preflop({ heroes }: { heroes: HeroHand[] }) {
   const rows = useMemo(() => countByPosition(filtered), [filtered])
   const total = useMemo(() => countRecords(filtered), [filtered])
 
-  const [gridView, setGridView] = useState<GridView>('each')
   const [measure, setMeasure] = useState<GridMeasure>('vpip')
-  /** The grids to draw: the position's counts, for its summary, and its cells. */
+  /** One grid per position, in table order: the position's counts, for its summary, and its cells. */
   const grids = useMemo(
-    (): { position: Position | 'all'; counts: PreflopCounts; cells: PreflopCounts[][] }[] =>
-      gridView === 'all'
-        ? [{ position: 'all', counts: total, cells: countByCell(filtered) }]
-        : rows.map(({ position, counts }) => ({
-            position,
-            counts,
-            cells: countByCell(filtered.filter(r => r.position === position)),
-          })),
-    [gridView, rows, total, filtered]
+    () =>
+      rows.map(({ position, counts }) => ({
+        position,
+        counts,
+        cells: countByCell(filtered.filter(r => r.position === position)),
+      })),
+    [rows, filtered]
   )
   const figures = useMemo(
     () => grids.map(g => ({ ...g, figure: buildRangeFigure(g.cells, measure, t, lang) })),
     [grids, measure, t, lang]
   )
-  const positionName = (p: Position | 'all') => (p === 'all' ? t('preflop.grid.allPositions') : p)
   const wholePercent = new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 })
 
   const sizeName = (s: TableSize) =>
@@ -154,13 +146,6 @@ export function Preflop({ heroes }: { heroes: HeroHand[] }) {
             <h3>{t('preflop.grid.title')}</h3>
             <div className="controls">
               <Segmented
-                label={t('preflop.grid.position')}
-                options={['each', 'all'] as const}
-                value={gridView}
-                onChange={setGridView}
-                name={v => (v === 'each' ? t('preflop.grid.eachPosition') : t('preflop.grid.allPositions'))}
-              />
-              <Segmented
                 label={t('preflop.grid.measure')}
                 options={GRID_MEASURES}
                 value={measure}
@@ -178,14 +163,14 @@ export function Preflop({ heroes }: { heroes: HeroHand[] }) {
             <span className="rate-scale-bar" style={{ background: SCALE_GRADIENT }} />
             <span>{wholePercent.format(1)}</span>
           </div>
-          <div className={gridView === 'all' ? 'range-grids single' : 'range-grids'}>
+          <div className="range-grids">
             {figures.map(({ position: p, counts, figure }) => {
               const { done, chances } = cellCount(counts, measure)
               const overall = rate(done, chances)
               return (
                 <figure key={p} className="range-panel">
                   <figcaption>
-                    <strong>{positionName(p)}</strong>
+                    <strong>{p}</strong>
                     <span className="muted">
                       {overall === null ? '—' : pct.format(overall)} ·{' '}
                       {t(chancesKey(measure), { done: int.format(done), chances: int.format(chances) })}
@@ -215,7 +200,7 @@ export function Preflop({ heroes }: { heroes: HeroHand[] }) {
               .map(({ position: p, figure }) => (
                 <div key={p} className="table-scroll">
                   <table className="data-table range-table">
-                    <caption>{positionName(p)}</caption>
+                    <caption>{p}</caption>
                     <tbody>
                       {figure.rates.map((row, i) => (
                         <tr key={i}>

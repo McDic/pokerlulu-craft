@@ -327,15 +327,12 @@ details.panel[open] > summary {
   font-weight: 400;
 }
 /* The starting-hand grids: one per position, three abreast (two rows at six-max), then two, then
-   one on a phone. A single grid (every position together) keeps to a laptop screen's height. */
+   one on a phone. */
 .range-grids {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem 1.25rem;
   margin-top: 0.5rem;
-}
-.range-grids.single {
-  grid-template-columns: minmax(0, 600px);
 }
 @media (max-width: 1000px) {
   .range-grids {
@@ -343,8 +340,7 @@ details.panel[open] > summary {
   }
 }
 @media (max-width: 640px) {
-  .range-grids,
-  .range-grids.single {
+  .range-grids {
     grid-template-columns: minmax(0, 1fr);
   }
 }
