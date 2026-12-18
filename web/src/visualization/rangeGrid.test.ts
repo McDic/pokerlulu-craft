@@ -27,6 +27,12 @@ describe('buildRangeFigure', () => {
     expect(rfi.rates[12][7]).toBeNull()
   })
 
+  it('leaves the colour scale to the page, which draws one for every grid', () => {
+    const trace = buildRangeFigure(g, 'vpip', identityT, 'en').traces[0] as { showscale: boolean; zmin: number; zmax: number }
+    // A fixed 0–100% range, so one colour means one rate in every grid.
+    expect(trace).toMatchObject({ showscale: false, zmin: 0, zmax: 1 })
+  })
+
   it('labels every cell with its hand', () => {
     const trace = buildRangeFigure(g, 'vpip', identityT, 'en').traces[0] as { text: string[][] }
     expect(trace.text[0][1]).toBe('AKs')

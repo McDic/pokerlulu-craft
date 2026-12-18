@@ -4,6 +4,9 @@
  *
  * Frequency only. A cell holds a few dozen hands at most, which pins down a rate but not a win
  * rate (see startingHands.ts); profit goes by hand class in the results breakdown.
+ *
+ * The grids are drawn side by side, one per position, on one fixed 0–100% scale, so a colour means
+ * the same rate in every grid. The scale is drawn once beside them (Preflop.tsx), not on each.
  */
 
 import type { Data, Layout } from 'plotly.js'
@@ -34,6 +37,11 @@ export function cellCount(counts: PreflopCounts, measure: GridMeasure): { done: 
   }
 }
 
+/** The tooltip's (and a grid's summary's) "done of chances" line for the measure. */
+export function chancesKey(measure: GridMeasure): TranslationKey {
+  return measure === 'rfi' ? 'preflop.grid.hoverRfi' : 'preflop.grid.hoverHands'
+}
+
 export interface GridFigure {
   traces: Data[]
   layout: Partial<Layout>
@@ -58,7 +66,6 @@ export function buildRangeFigure(
     return [int.format(done), int.format(chances)]
   }))
   const name = t(GRID_MEASURE_KEYS[measure])
-  const chancesKey: TranslationKey = measure === 'rfi' ? 'preflop.grid.hoverRfi' : 'preflop.grid.hoverHands'
 
   const traces: Data[] = [
     {
@@ -75,23 +82,10 @@ export function buildRangeFigure(
       xgap: 2,
       ygap: 2,
       hoverongaps: false,
-      // Below the grid, so the grid can take the whole width of a phone.
-      colorbar: {
-        orientation: 'h',
-        x: 0.5,
-        xanchor: 'center',
-        y: -0.02,
-        yanchor: 'top',
-        len: 0.6,
-        thickness: 10,
-        title: { text: name, side: 'top' },
-        tickformat: '.0%',
-        outlinewidth: 0,
-        tickfont: { color: CHROME.text },
-      },
+      showscale: false,
       hovertemplate:
         `<b>%{text}</b><br>${name}: <b>%{z:.0%}</b><br>` +
-        `${t(chancesKey, { done: '%{customdata[0]}', chances: '%{customdata[1]}' })}<extra></extra>`,
+        `${t(chancesKey(measure), { done: '%{customdata[0]}', chances: '%{customdata[1]}' })}<extra></extra>`,
     } as Data,
   ]
 
@@ -106,7 +100,7 @@ export function buildRangeFigure(
     paper_bgcolor: 'rgba(0,0,0,0)',
     plot_bgcolor: 'rgba(0,0,0,0)',
     font: { color: CHROME.text },
-    margin: { l: 4, r: 4, t: 4, b: 64 },
+    margin: { l: 2, r: 2, t: 2, b: 2 },
     xaxis: { ...axis, constrain: 'domain' },
     // Row 0 (aces) at the top, and square cells.
     yaxis: { ...axis, autorange: 'reversed', scaleanchor: 'x', constrain: 'domain' },

@@ -1,6 +1,7 @@
 /**
  * Preflop: the usual tracker statistics by position, then the 13×13 grid of how each starting
- * hand was played. Both are frequencies. The table-size filter at the top applies to both.
+ * hand was played, one grid per position side by side (or one for every position together). All
+ * are frequencies. The table-size filter at the top applies to everything.
  */
 
 import { useMemo, useState } from 'react'
@@ -11,16 +12,23 @@ import type { PreflopCounts } from '../analysis/preflop'
 import { countByCell, countByPosition, countRecords, preflopRecords, rate } from '../analysis/preflop'
 import { cellLabel } from '../analysis/startingHands'
 import type { GridMeasure } from '../visualization/rangeGrid'
-import { buildRangeFigure, GRID_MEASURE_KEYS, GRID_MEASURES } from '../visualization/rangeGrid'
+import { buildRangeFigure, cellCount, chancesKey, GRID_MEASURE_KEYS, GRID_MEASURES } from '../visualization/rangeGrid'
+import { SEQUENTIAL } from '../visualization/palette'
 import { PLOT_CONFIG } from '../visualization/plotConfig'
 import Plot from './plot'
 import { Segmented } from './Segmented'
 
-/** The grid neither zooms nor pans, so the modebar would only cover the colour bar. */
+/** The grid neither zooms nor pans, so the modebar would only cover the cells. */
 const GRID_CONFIG = { ...PLOT_CONFIG, displayModeBar: false }
 
 /** Players dealt in, as a string for the control; `all` mixes every table size. */
 type TableSize = string
+
+/** One starting-hand grid per position, side by side, or one grid for every position together. */
+type GridView = 'each' | 'all'
+
+/** The colours of 0% to 100%, as every grid paints them. */
+const SCALE_GRADIENT = `linear-gradient(to right, ${SEQUENTIAL.map(([at, colour]) => `${colour} ${at * 100}%`).join(', ')})`
 
 export function Preflop({ heroes }: { heroes: HeroHand[] }) {
   const { t, i18n } = useTranslation()
@@ -43,14 +51,26 @@ export function Preflop({ heroes }: { heroes: HeroHand[] }) {
   const rows = useMemo(() => countByPosition(filtered), [filtered])
   const total = useMemo(() => countRecords(filtered), [filtered])
 
-  const [position, setPosition] = useState<Position | 'all'>('all')
-  const gridPosition = rows.some(r => r.position === position) ? position : 'all'
+  const [gridView, setGridView] = useState<GridView>('each')
   const [measure, setMeasure] = useState<GridMeasure>('vpip')
-  const grid = useMemo(
-    () => countByCell(gridPosition === 'all' ? filtered : filtered.filter(r => r.position === gridPosition)),
-    [filtered, gridPosition]
+  /** The grids to draw: the position's counts, for its summary, and its cells. */
+  const grids = useMemo(
+    (): { position: Position | 'all'; counts: PreflopCounts; cells: PreflopCounts[][] }[] =>
+      gridView === 'all'
+        ? [{ position: 'all', counts: total, cells: countByCell(filtered) }]
+        : rows.map(({ position, counts }) => ({
+            position,
+            counts,
+            cells: countByCell(filtered.filter(r => r.position === position)),
+          })),
+    [gridView, rows, total, filtered]
   )
-  const figure = useMemo(() => buildRangeFigure(grid, measure, t, lang), [grid, measure, t, lang])
+  const figures = useMemo(
+    () => grids.map(g => ({ ...g, figure: buildRangeFigure(g.cells, measure, t, lang) })),
+    [grids, measure, t, lang]
+  )
+  const positionName = (p: Position | 'all') => (p === 'all' ? t('preflop.grid.allPositions') : p)
+  const wholePercent = new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 })
 
   const sizeName = (s: TableSize) =>
     s === 'all' ? t('preflop.players.all') : s === '2' ? t('preflop.players.headsUp') : t('preflop.players.n', { count: Number(s) })
@@ -135,10 +155,10 @@ export function Preflop({ heroes }: { heroes: HeroHand[] }) {
             <div className="controls">
               <Segmented
                 label={t('preflop.grid.position')}
-                options={['all', ...rows.map(r => r.position)] as (Position | 'all')[]}
-                value={gridPosition}
-                onChange={setPosition}
-                name={p => (p === 'all' ? t('preflop.grid.allPositions') : p)}
+                options={['each', 'all'] as const}
+                value={gridView}
+                onChange={setGridView}
+                name={v => (v === 'each' ? t('preflop.grid.eachPosition') : t('preflop.grid.allPositions'))}
               />
               <Segmented
                 label={t('preflop.grid.measure')}
@@ -151,30 +171,65 @@ export function Preflop({ heroes }: { heroes: HeroHand[] }) {
           </div>
           <p className="chart-caption">{t('preflop.grid.caption')}</p>
           <p className="chart-caption">{t('preflop.grid.caption.profit')}</p>
-          <Plot
-            data={figure.traces}
-            layout={figure.layout}
-            config={GRID_CONFIG}
-            useResizeHandler
-            className="range-grid"
-          />
+          {/* One scale for every grid, in place of a colour bar under each. */}
+          <div className="rate-scale">
+            <span className="rate-scale-name">{t(GRID_MEASURE_KEYS[measure])}</span>
+            <span>{wholePercent.format(0)}</span>
+            <span className="rate-scale-bar" style={{ background: SCALE_GRADIENT }} />
+            <span>{wholePercent.format(1)}</span>
+          </div>
+          <div className={gridView === 'all' ? 'range-grids single' : 'range-grids'}>
+            {figures.map(({ position: p, counts, figure }) => {
+              const { done, chances } = cellCount(counts, measure)
+              const overall = rate(done, chances)
+              return (
+                <figure key={p} className="range-panel">
+                  <figcaption>
+                    <strong>{positionName(p)}</strong>
+                    <span className="muted">
+                      {overall === null ? '—' : pct.format(overall)} ·{' '}
+                      {t(chancesKey(measure), { done: int.format(done), chances: int.format(chances) })}
+                    </span>
+                  </figcaption>
+                  {overall === null ? (
+                    // No chance at all from here (as a rule, RFI in the big blind: folded to, it
+                    // has usually won already). Say so rather than draw a grid with no colour.
+                    <div className="range-grid range-grid-empty">{t('preflop.grid.never')}</div>
+                  ) : (
+                    <Plot
+                      data={figure.traces}
+                      layout={figure.layout}
+                      config={GRID_CONFIG}
+                      useResizeHandler
+                      className="range-grid"
+                    />
+                  )}
+                </figure>
+              )
+            })}
+          </div>
           <details className="table-view">
             <summary>{t('breakdown.table.show')}</summary>
-            <div className="table-scroll">
-              <table className="data-table range-table">
-                <tbody>
-                  {figure.rates.map((row, i) => (
-                    <tr key={i}>
-                      {row.map((r, j) => (
-                        <td key={j}>
-                          <span className="muted">{cellLabel(i, j)}</span> {r === null ? '—' : pct.format(r)}
-                        </td>
+            {figures
+              .filter(({ counts }) => cellCount(counts, measure).chances > 0)
+              .map(({ position: p, figure }) => (
+                <div key={p} className="table-scroll">
+                  <table className="data-table range-table">
+                    <caption>{positionName(p)}</caption>
+                    <tbody>
+                      {figure.rates.map((row, i) => (
+                        <tr key={i}>
+                          {row.map((r, j) => (
+                            <td key={j}>
+                              <span className="muted">{cellLabel(i, j)}</span> {r === null ? '—' : pct.format(r)}
+                            </td>
+                          ))}
+                        </tr>
                       ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                    </tbody>
+                  </table>
+                </div>
+              ))}
           </details>
         </>
       )}
