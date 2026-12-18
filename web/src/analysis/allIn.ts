@@ -24,6 +24,20 @@
  * hero put in. Running it twice changes the variance, not the EV, so a hand run twice counts once,
  * like any other (only its first board is known anyway, and only the cards dealt before the
  * all-in are used).
+ *
+ * ## Equity and the share actually won
+ *
+ * For charts that set what the cards promised against what happened, both are measured on the same
+ * thing: the pots the hero could win. A side pot the hero is not in is left out of both, so a short
+ * all-in that wins its main pot has won everything it could, whatever happens to the side pot.
+ *
+ * - **Equity**: the hero's expected share of those pots over every runout, before rake.
+ * - **Share won**: what the hero collected, over those pots less their part of the rake and
+ *   jackpot fee (taken, as above, as a fraction of the whole pot). 1 for winning them all, 0 for
+ *   nothing; a chopped pot, a hand run twice and won once, or a main and a side pot that went
+ *   different ways fall in between.
+ *
+ * Several readers ask for the same hands' equities; `equity/allInStore.ts` works each out once.
  */
 
 import type { EquitySpot } from '../equity/engine'
@@ -50,6 +64,8 @@ export interface AllInSpot {
   pots: Pot[]
   /** What the hero put in. */
   heroInvested: number
+  /** What the hero collected, after rake and jackpot fee. */
+  heroWon: number
   /** The hand's rake and jackpot fee, as a fraction of the whole pot. */
   rakeFraction: number
 }
@@ -113,6 +129,7 @@ export function findAllIn(hand: HandHistory): SpotOutcome {
       },
       pots,
       heroInvested: put(hero),
+      heroWon: hand.results.find(r => r.seat === hero)?.won ?? 0,
       rakeFraction: total > 0 ? Math.max(0, hand.rake + hand.jackpotFee) / total : 0,
     },
   }
@@ -121,20 +138,44 @@ export function findAllIn(hand: HandHistory): SpotOutcome {
 export interface AllInResult {
   /** The hero's all-in EV for the hand, in chips, after rake. */
   ev: number
-  /** The hero's share of everything in the middle, before rake: an overall equity. */
+  /** The hero's expected share of the pots the hero could win, before rake: 0 to 1. */
   equity: number
+  /** The share of those pots the hero actually took, after rake: 0 to 1. */
+  shareWon: number
 }
 
 /** The hero's EV from the equity engine's per-pot shares (`shares[pot][player]`). */
 export function allInEv(spot: AllInSpot, shares: number[][]): AllInResult {
   let expected = 0
-  let total = 0
+  let eligible = 0
   spot.pots.forEach((pot, p) => {
     expected += (shares[p]?.[spot.heroIndex] ?? 0) * pot.amount
-    total += pot.amount
+    if (pot.eligible.includes(spot.heroIndex)) eligible += pot.amount
   })
+  const afterRake = eligible * (1 - spot.rakeFraction)
   return {
     ev: expected * (1 - spot.rakeFraction) - spot.heroInvested,
-    equity: total > 0 ? expected / total : 0,
+    equity: eligible > 0 ? expected / eligible : 0,
+    // Clamped: the rake is not split between pots exactly in proportion, so a pot won whole can
+    // come out a hair over 1.
+    shareWon: afterRake > 0 ? Math.min(1, Math.max(0, spot.heroWon / afterRake)) : 0,
   }
+}
+
+export interface AllInSpots {
+  spots: AllInSpot[]
+  /** All-ins left as played because an opponent's cards were not shown. */
+  unknown: number
+}
+
+/** Every hand's all-in spot, and how many all-ins could not be worked out. */
+export function collectAllIns(hands: Iterable<HandHistory>): AllInSpots {
+  const spots: AllInSpot[] = []
+  let unknown = 0
+  for (const hand of hands) {
+    const found = findAllIn(hand)
+    if (found.kind === 'spot') spots.push(found.spot)
+    else if (found.kind === 'unknownCards') unknown++
+  }
+  return { spots, unknown }
 }

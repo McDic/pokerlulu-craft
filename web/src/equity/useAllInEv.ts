@@ -1,15 +1,17 @@
 /**
- * The hero's all-in EV per hand, worked out in the background the first time it is asked for.
+ * A view's window onto the shared all-in equities (`allInStore.ts`): the hero's all-in spots
+ * among these hands, and their results once every one is worked out.
  *
- * Results are kept for the session by hand id (a hand never changes), so switching views or
- * loading another file only computes the hands not seen yet.
+ * `active` says whether the view is showing them now. Only an active view asks the store for
+ * work; results already worked out are kept either way, so switching back is instant.
  */
 
-import { useEffect, useMemo, useState } from 'react'
-import type { AllInResult, AllInSpot } from '../analysis/allIn'
-import { allInEv, findAllIn } from '../analysis/allIn'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import type { AllInResult, AllInSpots } from '../analysis/allIn'
+import { allInEv, collectAllIns } from '../analysis/allIn'
 import type { HeroHand } from '../analysis/heroResults'
-import { computeShares } from './pool'
+import type { AllInStore } from './allInStore'
+import { allInStore } from './allInStore'
 
 export type AllInState =
   | { status: 'idle' | 'unavailable' }
@@ -17,73 +19,30 @@ export type AllInState =
   | { status: 'done'; results: ReadonlyMap<string, AllInResult> }
   | { status: 'error'; message: string }
 
-export interface AllInSpots {
-  spots: AllInSpot[]
-  /** All-ins left as played because an opponent's cards were not shown. */
-  unknown: number
-}
-
-/** Per-pot shares by hand id, kept across mounts for the session. */
-let sessionShares: ReadonlyMap<string, number[][]> = new Map()
-
-function tableUrl(): string {
-  return new URL('hu_preflop_cache.bin', new URL(import.meta.env.BASE_URL, document.baseURI)).href
-}
-
-export function collectSpots(heroes: readonly HeroHand[]): AllInSpots {
-  const spots: AllInSpot[] = []
-  let unknown = 0
-  for (const { hand } of heroes) {
-    const found = findAllIn(hand)
-    if (found.kind === 'spot') spots.push(found.spot)
-    else if (found.kind === 'unknownCards') unknown++
-  }
-  return { spots, unknown }
-}
-
-export function useAllInEv(heroes: readonly HeroHand[], active: boolean): AllInState & { found: AllInSpots } {
-  const found = useMemo(() => collectSpots(heroes), [heroes])
-  const [shares, setShares] = useState(sessionShares)
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const available = typeof Worker !== 'undefined' && typeof WebAssembly !== 'undefined'
-
-  const missing = useMemo(() => found.spots.filter(s => !shares.has(s.handId)), [found, shares])
+export function useAllInEv(
+  heroes: readonly HeroHand[],
+  active: boolean,
+  store: AllInStore = allInStore
+): AllInState & { found: AllInSpots } {
+  const found = useMemo(() => collectAllIns(heroes.map(h => h.hand)), [heroes])
+  const { shares, error } = useSyncExternalStore(store.subscribe, store.getSnapshot)
 
   useEffect(() => {
-    if (!active || !available || missing.length === 0) return
-    const controller = new AbortController()
-    computeShares(
-      missing.map(s => s.equity),
-      tableUrl(),
-      (done, total) => setProgress({ done, total }),
-      controller.signal
-    ).then(
-      computed => {
-        const next = new Map(sessionShares)
-        missing.forEach((s, i) => next.set(s.handId, computed[i]))
-        sessionShares = next
-        setShares(next)
-        setProgress(null)
-        setError(null)
-      },
-      (e: unknown) => {
-        if (!controller.signal.aborted) setError(String(e))
-      }
-    )
-    return () => controller.abort()
-  }, [active, available, missing])
+    if (!active || !store.available || found.spots.length === 0) return
+    return store.want(found.spots)
+  }, [active, store, found])
 
+  const done = useMemo(() => found.spots.filter(s => shares.has(s.handId)).length, [found, shares])
   const results = useMemo(() => {
-    if (missing.length > 0) return null
+    if (done < found.spots.length) return null
     const map = new Map<string, AllInResult>()
     for (const spot of found.spots) map.set(spot.handId, allInEv(spot, shares.get(spot.handId)!))
     return map
-  }, [found, missing, shares])
+  }, [found, shares, done])
 
   if (!active) return { status: 'idle', found }
   if (results) return { status: 'done', results, found }
   if (error) return { status: 'error', message: error, found }
-  if (!available) return { status: 'unavailable', found }
-  return { status: 'running', done: progress?.done ?? 0, total: progress?.total ?? missing.length, found }
+  if (!store.available) return { status: 'unavailable', found }
+  return { status: 'running', done, total: found.spots.length, found }
 }

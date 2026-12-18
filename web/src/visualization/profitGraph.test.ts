@@ -19,8 +19,8 @@ describe('profit graph, all-in EV view', () => {
 
   it('replaces all-in hands with their EV', () => {
     const allIn = new Map<string, AllInResult>([
-      ['a', { ev: 210, equity: 0.6 }],
-      ['c', { ev: 90, equity: 0.55 }],
+      ['a', { ev: 210, equity: 0.6, shareWon: 0 }],
+      ['c', { ev: 90, equity: 0.55, shareWon: 0 }],
     ])
     const fig = buildProfitFigure(heroes, 'bb', i18n.t, 'ev', allIn)
     expect(last(fig, 'Net won (rebuilt)')).toBe(1)
@@ -42,7 +42,7 @@ describe('profit graph, all-in EV view', () => {
   it('names each line, so a line hidden from the legend stays the one hidden when the EV line arrives', () => {
     const uids = (fig: ReturnType<typeof buildProfitFigure>) => fig.traces.map(d => (d as { uid: string }).uid)
     expect(uids(buildProfitFigure(heroes, 'bb', i18n.t, 'ev', null))).toEqual(['context', 'net'])
-    const allIn = new Map<string, AllInResult>([['a', { ev: 210, equity: 0.6 }]])
+    const allIn = new Map<string, AllInResult>([['a', { ev: 210, equity: 0.6, shareWon: 0 }]])
     expect(uids(buildProfitFigure(heroes, 'bb', i18n.t, 'ev', allIn))).toEqual(['context', 'ev', 'net'])
   })
 })

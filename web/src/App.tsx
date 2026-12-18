@@ -19,6 +19,7 @@ const ProfitGraph = lazy(() =>
 const Breakdowns = lazy(() => import('./components/Breakdowns').then(m => ({ default: m.Breakdowns })))
 const Preflop = lazy(() => import('./components/Preflop').then(m => ({ default: m.Preflop })))
 const Postflop = lazy(() => import('./components/Postflop').then(m => ({ default: m.Postflop })))
+const AllInEquity = lazy(() => import('./components/AllInEquity').then(m => ({ default: m.AllInEquity })))
 
 const NO_ENTRIES: ReadonlyMap<string, HandEntry> = new Map()
 
@@ -99,6 +100,7 @@ function App() {
             <Breakdowns heroes={heroes} />
             <Preflop heroes={heroes} />
             <Postflop heroes={heroes} />
+            <AllInEquity heroes={heroes} />
           </Suspense>
         </ErrorBoundary>
       )}

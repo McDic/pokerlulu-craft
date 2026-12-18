@@ -21,7 +21,8 @@ export function ProfitGraph({ heroes }: { heroes: HeroHand[] }) {
   const { t, i18n } = useTranslation()
   const [unit, setUnit] = useState<ProfitUnit>('bb')
   const [view, setView] = useState<ProfitView>('rake')
-  // Worked out in the background the first time the EV view is opened.
+  // Worked out in the background the first time the EV view is opened, unless the all-in equity
+  // chart has asked for them already: the two share one calculation.
   const allIn = useAllInEv(heroes, view === 'ev')
   const evResults = allIn.status === 'done' ? allIn.results : null
   // The language is a dependency on purpose: every label in the figure is translated.
@@ -40,9 +41,9 @@ export function ProfitGraph({ heroes }: { heroes: HeroHand[] }) {
     const total = allIn.found.spots.length
     if (total === 0) evNotes.push(t('chart.profit.evNone'))
     else if (allIn.status === 'running') {
-      evNotes.push(t('chart.profit.evRunning', { done: int.format(allIn.done), total: int.format(allIn.total) }))
-    } else if (allIn.status === 'unavailable') evNotes.push(t('chart.profit.evUnavailable'))
-    else if (allIn.status === 'error') evNotes.push(t('chart.profit.evError', { message: allIn.message }))
+      evNotes.push(t('allIn.running', { done: int.format(allIn.done), total: int.format(allIn.total) }))
+    } else if (allIn.status === 'unavailable') evNotes.push(t('allIn.unavailable'))
+    else if (allIn.status === 'error') evNotes.push(t('allIn.error', { message: allIn.message }))
     else if (allIn.status === 'done') {
       let actual = 0
       let expected = 0

@@ -17,6 +17,8 @@
  * second cue), so its line is also dotted where `net` is solid.
  *
  * `rake` and `nonShowdown` never share a chart; they are too close to do so.
+ *
+ * `OUTCOME` (below) is checked as its own chart's set.
  */
 
 export const SERIES = {
@@ -43,6 +45,20 @@ export const SERIES = {
  * rather than a decision, take the darkest step and recede.
  */
 export const STREET_ENDS = ['#5c34bd', '#7655df', '#9278fd', '#afa2fe', '#cfcafd'] as const
+
+/**
+ * How an all-in ended, in the all-in equity chart: two poles and a neutral between them. Won wears
+ * the net green, since it is money coming your way; lost is red. Most equity bands hold no split
+ * at all, so won and lost touch directly and were checked as a pair: CVD ΔE 8.1 (protan),
+ * normal-vision ΔE 33, both above 3:1 on the surface. Split is a light gray, a midpoint rather
+ * than a hue, placed in lightness away from both (normal-vision ΔE ≥ 19.6 to either; CVD stays
+ * at the won–lost pair's 8.1). These never share a chart with the profit graph's lines.
+ */
+export const OUTCOME = {
+  won: SERIES.net,
+  split: '#b5b4ad',
+  lost: '#eb6263',
+} as const
 
 export const CHROME = {
   /**

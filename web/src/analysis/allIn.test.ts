@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Action, HandHistory, Player, SeatResult } from '../format/handHistory'
-import { allInEv, findAllIn } from './allIn'
+import { allInEv, collectAllIns, findAllIn } from './allIn'
 import { testHand } from '../test/hands'
 
 const act = (seat: number, kind: Action['kind'], amount = 0, total = 0): Action => ({ seat, kind, amount, total, allIn: false })
@@ -116,5 +116,47 @@ describe('allInEv', () => {
     const { ev, equity } = allInEv(o.spot, [[0.6, 0.25, 0.15], [0.7, 0.3, 0]])
     expect(equity).toBeCloseTo(1_520 / 2_300)
     expect(ev).toBeCloseTo(1_520 * 0.98 - 1_000)
+  })
+
+  it('measures equity and the share won on the pots the hero could win', () => {
+    // The hero (seat 1) is all in for 300; seats 0 and 2 build a 1,400 side pot the hero is not in.
+    const spotWith = (won: number) => {
+      const o = findAllIn(hand({
+        players: [{ seat: 0, cards: ['Kc', 'Kd'] }, { seat: 1, cards: ['As', 'Ad'] }, { seat: 2, cards: ['Qh', 'Qs'] }],
+        invested: { 0: 1_000, 1: 300, 2: 1_000 },
+        won: { 1: won },
+        preflop: [act(1, 'raise', 300, 300), act(2, 'raise', 1_000, 1_000), act(0, 'call', 1_000, 1_000)],
+        board: RUNOUT,
+        rake: 46, // 2% of 2,300
+      }))
+      if (o.kind !== 'spot') throw new Error('expected a spot')
+      return o.spot
+    }
+    // Main pot 900 (all three), side pot 1,400 (seats 0 and 2). The hero is index 0.
+    const shares = [[0.5, 0.3, 0.2], [0, 0.6, 0.4]]
+    // Half of the main pot is half of everything the hero could win, not 450 of 2,300.
+    expect(allInEv(spotWith(882), shares).equity).toBeCloseTo(0.5)
+    // The whole main pot after its 2% of rake is everything: the side pot does not count against it.
+    expect(allInEv(spotWith(882), shares).shareWon).toBeCloseTo(1)
+    expect(allInEv(spotWith(441), shares).shareWon).toBeCloseTo(0.5)
+    expect(allInEv(spotWith(0), shares).shareWon).toBe(0)
+    // Rake not split exactly in proportion never takes the share over 1.
+    expect(allInEv(spotWith(890), shares).shareWon).toBe(1)
+  })
+})
+
+describe('collectAllIns', () => {
+  it('collects the spots and counts the all-ins it cannot work out', () => {
+    const base = {
+      invested: { 0: 1_000, 1: 1_000 },
+      preflop: [act(0, 'raise', 1_000, 1_000), act(1, 'call', 900, 1_000)],
+      board: RUNOUT,
+    }
+    const shown = hand({ ...base, players: [{ seat: 0, cards: ['Kc', 'Kd'] }, { seat: 1, cards: ['As', 'Ad'] }] })
+    const hidden = hand({ ...base, players: [{ seat: 0, cards: null }, { seat: 1, cards: ['As', 'Ad'] }] })
+    const folded = hand({ ...base, preflop: [act(0, 'raise', 1_000, 1_000), act(1, 'fold')], players: [{ seat: 0, cards: null }, { seat: 1, cards: ['As', 'Ad'] }] })
+    const { spots, unknown } = collectAllIns([shown, hidden, folded])
+    expect(spots.map(s => s.handId)).toEqual([shown.id])
+    expect(unknown).toBe(1)
   })
 })
