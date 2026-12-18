@@ -1,8 +1,9 @@
 /**
- * Drop zone for exports and archives, plus the archive actions.
+ * Drop zone for Pokerlulu's hand history downloads.
  *
- * Loading is additive: each drop is merged into what is already loaded, so a fresh export can be
- * dropped on top of last month's archive and saved back as one file.
+ * Loading is additive: each drop is added to what is already loaded, and a hand that arrives
+ * twice (zips that overlap in time) is counted once. Nothing is stored between visits, so the
+ * zips themselves are the archive; the note under the drop zone says so until something is loaded.
  */
 
 import { useCallback, useState } from 'react'
@@ -11,17 +12,14 @@ import { Trans, useTranslation } from 'react-i18next'
 interface FileLoaderProps {
   onFiles: (files: File[]) => void
   busy: boolean
-  /** Hands with a full action log. */
-  rebuilt: number
-  /** Every known hand, with or without a log. */
-  total: number
-  /** New hands and new hand logs the last load brought in. */
-  lastImport: { hands: number; logs: number } | null
-  onSave: () => void | Promise<void>
+  /** Hands loaded that count, after duplicates and left-out hands. */
+  hands: number
+  /** What the last drop added, and how many of its hands were already loaded. */
+  lastImport: { added: number; duplicates: number } | null
   onClear: () => void
 }
 
-export function FileLoader({ onFiles, busy, rebuilt, total, lastImport, onSave, onClear }: FileLoaderProps) {
+export function FileLoader({ onFiles, busy, hands, lastImport, onClear }: FileLoaderProps) {
   const { t, i18n } = useTranslation()
   const int = new Intl.NumberFormat(i18n.resolvedLanguage ?? 'en')
   const [dragOver, setDragOver] = useState(false)
@@ -57,7 +55,7 @@ export function FileLoader({ onFiles, busy, rebuilt, total, lastImport, onSave, 
             <input
               type="file"
               multiple
-              accept=".json,.gz,application/json,application/gzip"
+              accept=".zip,.txt,application/zip,text/plain"
               id="file-input"
               onChange={e => {
                 take(e.target.files)
@@ -70,32 +68,22 @@ export function FileLoader({ onFiles, busy, rebuilt, total, lastImport, onSave, 
           </>
         )}
       </div>
+      {hands === 0 && !lastImport && <p className="note">{t('loader.keepZips')}</p>}
 
-      {total > 0 && (
+      {lastImport && (
         <div className="stats-bar">
           <span className="stat">
-            <Trans
-              i18nKey="loader.loaded"
-              values={{ rebuilt: int.format(rebuilt), total: int.format(total) }}
-              components={{ b: <strong /> }}
-            />
+            <Trans i18nKey="loader.loaded" values={{ hands: int.format(hands) }} components={{ b: <strong /> }} />
           </span>
-          {lastImport && (
-            <span className="stat muted">
-              {t('loader.lastImport', { hands: int.format(lastImport.hands), logs: int.format(lastImport.logs) })}
-            </span>
-          )}
+          <span className="stat muted">
+            {t('loader.lastImport', {
+              added: int.format(lastImport.added),
+              duplicates: int.format(lastImport.duplicates),
+            })}
+          </span>
           <span className="spacer" />
-          <button
-            type="button"
-            className="primary"
-            onClick={() => void onSave()}
-            disabled={busy}
-            title={t('loader.saveTooltip')}
-          >
-            {t('loader.save')}
-          </button>
-          <button type="button" onClick={onClear}>
+          {/* Disabled mid-load: the load would put back what Clear removed. */}
+          <button type="button" onClick={onClear} disabled={busy}>
             {t('loader.clear')}
           </button>
         </div>

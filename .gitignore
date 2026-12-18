@@ -1,5 +1,8 @@
-# Your exported hand histories — personal data, never commit
+# Your hand histories — personal data, never commit
 data/
+PokerLulu_*.zip
+홀덤 *.txt
+# Files from the retired exporter, in case any are still lying around
 *.pokerlulu.json
 pokerlulu-ring_*.json
 pokerlulu-craft-archive_*.json.gz

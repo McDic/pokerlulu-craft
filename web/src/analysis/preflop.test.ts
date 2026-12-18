@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Action, HandHistory, Position } from '../format/handHistory'
 import { countByCell, countByPosition, countRecords, preflopRecord, preflopRecords } from './preflop'
+import { testHand } from '../test/hands'
 
 const fold = (seat: number): Action => ({ seat, kind: 'fold', amount: 0, total: 0, allIn: false })
 const check = (seat: number): Action => ({ seat, kind: 'check', amount: 0, total: 0, allIn: false })
@@ -10,19 +11,17 @@ const raise = (seat: number, total: number): Action => ({ seat, kind: 'raise', a
 /** Six-handed: seat 0 LJ, 1 HJ, 2 CO, 3 BTN, 4 SB, 5 BB. The hero sits in `hero`. */
 const POSITIONS: Position[] = ['LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB']
 function hand(hero: number, preflop: Action[], cards = ['As', 'Kd'], extra: Partial<HandHistory> = {}): HandHistory {
-  return {
-    id: `h${Math.random()}`, gameId: 'g', tableIdx: 0, tableNo: null, handNum: 1, startedAt: 0, gameMode: 2,
-    bettingRule: 'no-limit', sb: 50, bb: 100, bombPot: false, buttonSeat: 3, heroSeat: hero,
+  return testHand({
+    id: `h${Math.random()}`,
+    buttonSeat: 3,
+    heroSeat: hero,
     players: POSITIONS.map((position, seat) => ({
-      seat, uid: `u${seat}`, name: '', position, stack: 10_000, cards: seat === hero ? cards : null,
+      seat, name: `Player${seat}`, position, stack: 10_000, cards: seat === hero ? cards : null,
     })),
     posts: [{ seat: 4, kind: 'sb', amount: 50 }, { seat: 5, kind: 'bb', amount: 100 }],
     streets: { preflop, flop: [], turn: [], river: [] },
-    runs: [{ board: [], winners: [] }],
-    results: [],
-    rake: 0,
     ...extra,
-  }
+  })
 }
 
 describe('preflopRecord', () => {
@@ -75,10 +74,6 @@ describe('preflopRecord', () => {
   it('gives no fold-to-3-bet chance when a 4-bet came in between', () => {
     const r = preflopRecord(hand(1, [raise(0, 250), raise(1, 800), raise(2, 2_000), fold(3), fold(4), fold(5), fold(0), fold(1)]))!
     expect(r).toMatchObject({ threeBet: true, foldTo3BetChance: false })
-  })
-
-  it('leaves out bomb pots, which have no preflop betting', () => {
-    expect(preflopRecord(hand(0, [check(0)], undefined, { bombPot: true }))).toBeNull()
   })
 })
 

@@ -103,59 +103,9 @@ details.panel[open] > summary {
 .muted {
   color: #888;
 }
-
-/* Exporter guide */
-.guide ol {
-  margin: 0 0 0.75rem;
-  padding-left: 1.25rem;
-  color: #ccc;
-}
-.guide li {
-  margin: 0.2rem 0;
-}
-.button-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-/* The exporter bookmarklet: a link styled as a button, meant to be dragged, not clicked. */
-.bookmarklet {
-  display: inline-block;
-  padding: 0.55rem 1.25rem;
-  background: #4a51d8;
-  color: #fff;
-  border-radius: 6px;
-  font-weight: 500;
-  cursor: grab;
-}
-.bookmarklet:hover {
-  background: #5a61e8;
-  color: #fff;
-}
-.bookmarklet:active {
-  cursor: grabbing;
-}
-.note.warn {
+.note.warn,
+.stat-sub.warn {
   color: #fcd34d;
-}
-.guide .source ol {
-  margin-top: 0.5rem;
-}
-.guide .source summary {
-  cursor: pointer;
-  color: #999;
-  font-size: 0.85rem;
-  margin-top: 0.75rem;
-}
-.guide pre {
-  max-height: 320px;
-  overflow: auto;
-  background: #111;
-  border: 1px solid #2a2a2a;
-  border-radius: 6px;
-  padding: 0.75rem;
-  font-size: 0.75rem;
-  color: #bbb;
 }
 
 /* Loader */
@@ -284,15 +234,6 @@ details.panel[open] > summary {
 .stat-value.small {
   font-size: 1rem;
   padding: 0.3rem 0;
-}
-.stat-group {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #aaa;
-  margin: 1.75rem 0 0.5rem;
-}
-.stat-group:first-of-type {
-  margin-top: 0;
 }
 .stat-sub {
   color: #888;

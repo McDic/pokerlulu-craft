@@ -8,9 +8,9 @@
  * colour-vision deficiency, pair by pair:
  *
  *   net · showdown · nonShowdown      profit graph, showdown view
- *   net · reported                    profit graph, rake view (beforeRake is the gray context)
+ *   net                               profit graph, rake view (beforeRake is the gray context)
  *   net · rake                        breakdown bars
- *   net · allInEv · reported          profit graph, all-in EV view
+ *   net · allInEv                     profit graph, all-in EV view
  *
  * `allInEv` sits in the colour-vision-deficiency warning band against `net` (legal only with a
  * second cue), so its line is also dotted where `net` is solid.
@@ -23,8 +23,6 @@ export const SERIES = {
   net: '#008300',
   /** The same result with the hero's rake given back. Context, so gray. */
   beforeRake: '#a3a29b',
-  /** Pokerlulu's own per-hand profit: a reference. */
-  reported: '#9085e9',
   /** Results of hands the hero took to showdown. */
   showdown: '#3987e5',
   /** Results of hands that ended without a showdown for the hero. */

@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { AllInResult, AllInSpot } from '../analysis/allIn'
 import { allInEv, findAllIn } from '../analysis/allIn'
-import type { TimelineEntry } from '../analysis/heroResults'
+import type { HeroHand } from '../analysis/heroResults'
 import { computeShares } from './pool'
 
 export type AllInState =
@@ -30,20 +30,19 @@ function tableUrl(): string {
   return new URL('hu_preflop_cache.bin', new URL(import.meta.env.BASE_URL, document.baseURI)).href
 }
 
-export function collectSpots(timeline: readonly TimelineEntry[]): AllInSpots {
+export function collectSpots(heroes: readonly HeroHand[]): AllInSpots {
   const spots: AllInSpot[] = []
   let unknown = 0
-  for (const { hero } of timeline) {
-    if (!hero) continue
-    const found = findAllIn(hero.hand)
+  for (const { hand } of heroes) {
+    const found = findAllIn(hand)
     if (found.kind === 'spot') spots.push(found.spot)
     else if (found.kind === 'unknownCards') unknown++
   }
   return { spots, unknown }
 }
 
-export function useAllInEv(timeline: readonly TimelineEntry[], active: boolean): AllInState & { found: AllInSpots } {
-  const found = useMemo(() => collectSpots(timeline), [timeline])
+export function useAllInEv(heroes: readonly HeroHand[], active: boolean): AllInState & { found: AllInSpots } {
+  const found = useMemo(() => collectSpots(heroes), [heroes])
   const [shares, setShares] = useState(sessionShares)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
