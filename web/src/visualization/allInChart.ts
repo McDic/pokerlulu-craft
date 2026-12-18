@@ -108,8 +108,9 @@ export function buildAllInFigure(bands: EquityBands, t: Translate, lang: string,
     won: rates.lost.map((l, i) => l + rates.split[i]),
   }
 
-  // A surface-coloured edge parts neighbouring bands and the segments stacked in one.
-  const marker = (o: Outcome) => ({ color: OUTCOME[o], line: { color: CHROME.surface, width: 1 } })
+  // A 2px surface-coloured gap parts neighbouring bands and the segments stacked in one: with the
+  // split segment's place between the other two, the cue that does not depend on colour.
+  const marker = (o: Outcome) => ({ color: OUTCOME[o], line: { color: CHROME.surface, width: 2 } })
   const traces: Data[] = []
   for (const o of OUTCOMES) {
     const name = t(OUTCOME_KEYS[o])
@@ -199,8 +200,7 @@ export function buildAllInFigure(bands: EquityBands, t: Translate, lang: string,
         y0: 1,
         x1: 1,
         y1: 0,
-        line: { color: CHROME.text, width: 1, dash: 'dash' },
-        opacity: 0.6,
+        line: { color: CHROME.reference, width: 2, dash: 'dash' },
       },
     ],
   }

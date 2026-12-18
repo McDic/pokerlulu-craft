@@ -47,16 +47,20 @@ export const SERIES = {
 export const STREET_ENDS = ['#5c34bd', '#7655df', '#9278fd', '#afa2fe', '#cfcafd'] as const
 
 /**
- * How an all-in ended, in the all-in equity chart: two poles and a neutral between them. Won wears
- * the net green, since it is money coming your way; lost is red. Most equity bands hold no split
- * at all, so won and lost touch directly and were checked as a pair: CVD ΔE 8.1 (protan),
- * normal-vision ΔE 33, both above 3:1 on the surface. Split is a light gray, a midpoint rather
- * than a hue, placed in lightness away from both (normal-vision ΔE ≥ 19.6 to either; CVD stays
- * at the won–lost pair's 8.1). These never share a chart with the profit graph's lines.
+ * How an all-in ended, in the all-in equity chart: two poles and a dark yellow between them. Won
+ * wears the net green, since it is money coming your way; lost is red. Most equity bands hold no
+ * split at all, so won and lost touch directly and were checked as a pair: CVD ΔE 8.1 (protan),
+ * normal-vision ΔE 33, both above 3:1 on the surface.
+ *
+ * No yellow clears CVD ΔE 8 against both (to a deuteranope a yellow falls between this green and
+ * this red); this one is the best found in the dark band, ΔE 6.4 against lost (deutan),
+ * normal-vision ΔE 18.1 or more to either. That floor is legal with a second cue, and split has
+ * two: it always sits between the other two in its stack, and every segment is parted from the
+ * next by a 2px surface gap. These never share a chart with the profit graph's lines.
  */
 export const OUTCOME = {
   won: SERIES.net,
-  split: '#b5b4ad',
+  split: '#ba9807',
   lost: '#eb6263',
 } as const
 
@@ -71,6 +75,11 @@ export const CHROME = {
   zero: '#555',
   /** Error bars: ink, not a series color. */
   interval: '#c3c2b7',
+  /**
+   * A reference line drawn across filled marks (the all-in chart's diagonal): dark, so it reads
+   * against every bar colour it crosses rather than against the surface.
+   */
+  reference: '#333333',
 } as const
 
 /**
