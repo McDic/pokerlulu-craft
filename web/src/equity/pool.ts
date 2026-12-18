@@ -28,13 +28,14 @@ export function workerCount(spots: number): number {
 }
 
 /**
- * Works out every spot's per-pot shares. `onProgress` is called as spots finish. Rejects on the
- * first failure; `signal` stops the workers.
+ * Works out every spot's per-pot shares. `onResult` is called with each spot's shares as soon as
+ * they are known, so work done before an abort is not lost. Rejects on the first failure;
+ * `signal` stops the workers.
  */
 export function computeShares(
   spots: readonly EquitySpot[],
   tableUrl: string,
-  onProgress: (done: number, total: number) => void,
+  onResult: (index: number, shares: number[][]) => void,
   signal?: AbortSignal
 ): Promise<number[][][]> {
   if (spots.length === 0) return Promise.resolve([])
@@ -67,7 +68,7 @@ export function computeShares(
         }
         results[m.index] = m.shares
         done++
-        onProgress(done, spots.length)
+        onResult(m.index, m.shares)
         if (done === spots.length) {
           stop()
           resolve(results)

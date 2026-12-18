@@ -39,6 +39,13 @@ hands are never uploaded.
   single-raised, 3-bet, 4-bet or more), flop position (heads-up in or out of position, multiway,
   all in preflop) and preflop role, each rate with its number of chances. The same table-size
   filter as Preflop.
+- **All-in equity**: every all-in that was run out with every hand shown, in 5% bands of your
+  equity when the money went in, won, split or lost (a hand run twice and won once is a split):
+  how many fell in each band, and how each band's results compare with what its equity promised.
+  Pokercraft Local's luck score sums it up: how far your all-ins ran from your equity, in standard
+  deviations, with the range it sits in (ties between possible results counted for you or against
+  you). It shares its equity calculation with the profit graph's all-in EV view, so whichever you open
+  first does the work.
 - **Headline numbers**: hands, net, bb/100, rake paid, bb/100 before rake. The jackpot fee counts
   as a cost and is shown on its own; jackpots won are shown on their own and kept out of net and
   bb/100.
