@@ -34,6 +34,8 @@ export const SERIES = {
 } as const
 
 export const CHROME = {
+  /** The panel the charts sit on; behind tooltips that cover several lines. */
+  surface: '#1b1b1b',
   text: '#c3c2b7',
   grid: '#2c2c2a',
   zero: '#555',
