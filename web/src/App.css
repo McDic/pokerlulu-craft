@@ -298,6 +298,10 @@ details.panel[open] > summary {
 .data-table th:first-child {
   text-align: left;
 }
+/* In a second header row the first cell heads a column of numbers, not the row names. */
+.data-table thead tr + tr th:first-child {
+  text-align: right;
+}
 .data-table thead th {
   color: #aaa;
   font-weight: 500;

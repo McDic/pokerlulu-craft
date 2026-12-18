@@ -11,6 +11,7 @@
  *   net                               profit graph, rake view (beforeRake is the gray context)
  *   net · rake                        breakdown bars
  *   net · allInEv                     profit graph, all-in EV view
+ *   nonShowdown · STREET_ENDS         profit graph, by-street view (red against every step)
  *
  * `allInEv` sits in the colour-vision-deficiency warning band against `net` (legal only with a
  * second cue), so its line is also dotted where `net` is solid.
@@ -32,6 +33,16 @@ export const SERIES = {
   /** The result with every all-in replaced by its expected value. */
   allInEv: '#c98500',
 } as const
+
+/**
+ * The parts of the non-showdown line, in the order a hand reaches them: blinds, preflop, flop,
+ * turn, river. Streets are stages, not names, so they take one hue stepped dark to light (an
+ * ordinal ramp, validated as such on the panel surface: monotone lightness, a visible step
+ * between neighbours, the dark end at 2.2:1). Violet, because no other series uses it: the
+ * blue, green, gold and pink hues already mean showdown, net, EV and rake. Blinds, a fixed cost
+ * rather than a decision, take the darkest step and recede.
+ */
+export const STREET_ENDS = ['#5c34bd', '#7655df', '#9278fd', '#afa2fe', '#cfcafd'] as const
 
 export const CHROME = {
   /**
