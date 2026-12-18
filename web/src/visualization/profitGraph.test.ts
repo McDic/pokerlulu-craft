@@ -28,12 +28,22 @@ describe('profit graph, all-in EV view', () => {
     expect(last(fig, 'All-in EV (rebuilt)')).toBe(2)
     // The two lines, and the tooltip's date-and-stakes row.
     expect(fig.traces).toHaveLength(3)
+    expect(fig.layout.showlegend).toBe(true)
   })
 
   it('draws no EV line until the equity is worked out', () => {
     const fig = buildProfitFigure(heroes, 'bb', i18n.t, 'ev', null)
     expect(last(fig, 'All-in EV (rebuilt)')).toBeUndefined()
     expect(last(fig, 'Net won (rebuilt)')).toBe(1)
+    // One line: no legend, though Plotly would count the context trace as a second.
+    expect(fig.layout.showlegend).toBe(false)
+  })
+
+  it('names each line, so a line hidden from the legend stays the one hidden when the EV line arrives', () => {
+    const uids = (fig: ReturnType<typeof buildProfitFigure>) => fig.traces.map(d => (d as { uid: string }).uid)
+    expect(uids(buildProfitFigure(heroes, 'bb', i18n.t, 'ev', null))).toEqual(['context', 'net'])
+    const allIn = new Map<string, AllInResult>([['a', { ev: 210, equity: 0.6 }]])
+    expect(uids(buildProfitFigure(heroes, 'bb', i18n.t, 'ev', allIn))).toEqual(['context', 'ev', 'net'])
   })
 })
 
@@ -54,13 +64,18 @@ describe('profit graph, rake view', () => {
     expect(fig.layout.hovermode).toBe('x unified')
     const title = (fig.layout.xaxis as { unifiedhovertitle?: { text: string } }).unifiedhovertitle?.text
     expect(title).toBe('Hand %{x:,}')
-    // The context row comes first, draws nothing and stays out of the legend.
+    // The context row comes first, draws nothing and stays out of the legend; on a hidden axis
+    // of its own, so it does not hold the y axis open for a line the legend has hidden.
     const context = fig.traces[0] as { mode: string; showlegend: boolean; customdata: string[][]; hovertemplate: string }
-    expect(context).toMatchObject({ mode: 'none', showlegend: false })
+    expect(context).toMatchObject({ mode: 'none', showlegend: false, yaxis: 'y2' })
+    expect(fig.layout.yaxis2).toMatchObject({ overlaying: 'y', visible: false })
     expect(context.customdata[0][1]).toBe('50/100')
     expect(context.hovertemplate).toContain('%{customdata[1]}')
     // Each line's row: its running total, then what this hand added to it.
-    expect(trace(fig, 'Before rake (rebuilt)').customdata).toEqual([['+5.00', '5.00'], ['-1.00', '4.00']])
+    expect(trace(fig, 'Before rake (rebuilt)').customdata).toEqual([
+      ['(this hand +5.00)', '5.00'],
+      ['(this hand -1.00)', '4.00'],
+    ])
     // On a phone each row wraps after the line's name, so the tooltip is no wider than the chart.
     const row = (f: typeof fig) => (f.traces[1] as { hovertemplate: string }).hovertemplate
     expect(row(fig)).not.toContain('<br>')
@@ -79,7 +94,7 @@ describe('profit graph, rake view', () => {
     const [first, second] = trace(en, 'Net won (rebuilt)').y
     expect(first).toBe(150)
     expect(second).toBeCloseTo(187.654321, 9)
-    expect(trace(en, 'Net won (rebuilt)').customdata[1]).toEqual(['+37,654,321,000', '187,654,321,000'])
+    expect(trace(en, 'Net won (rebuilt)').customdata[1]).toEqual(['(this hand +37,654,321,000)', '187,654,321,000'])
     expect((en.traces[0] as { customdata: string[][] }).customdata[1][1]).toBe('25M/50M')
 
     const ko = buildProfitFigure(timeline, 'chips', i18n.t, 'rake', null, 'ko')
@@ -90,7 +105,7 @@ describe('profit graph, rake view', () => {
     // In bb the axis is plain, and the tooltip keeps two decimals.
     const bb = buildProfitFigure(timeline, 'bb', i18n.t, 'rake', null, 'en')
     expect(bb.layout.yaxis?.ticksuffix).toBe('')
-    expect(trace(bb, 'Net won (rebuilt)').customdata[1]).toEqual(['+753.09', '3,753.09'])
+    expect(trace(bb, 'Net won (rebuilt)').customdata[1]).toEqual(['(this hand +753.09)', '3,753.09'])
   })
 })
 
@@ -103,11 +118,21 @@ describe('profit graph, showdown view', () => {
       ...entry(id, net),
       hand: testHand({ id, players, streets: { preflop: showdown ? [] : [fold], flop: [], turn: [], river: [] } }),
     })
-    const fig = buildProfitFigure([played('a', 300, true), played('b', -100, false), played('c', 200, true)], 'bb', i18n.t, 'showdown')
-    const y = (name: string) => (fig.traces.find(d => d.name === name) as { x: number[]; y: number[] }).y
-    expect(y('Showdown')).toEqual([3, 3, 5])
-    expect(y('Non-showdown')).toEqual([0, -1, -1])
-    expect(y('Net won (rebuilt)')).toEqual([3, 2, 4])
+    // d is a chop at showdown: it wins nothing, but it is still the showdown line's hand.
+    const fig = buildProfitFigure(
+      [played('a', 300, true), played('b', -100, false), played('c', 200, true), played('d', 0, true)],
+      'bb',
+      i18n.t,
+      'showdown'
+    )
+    const line = (name: string) => fig.traces.find(d => d.name === name) as unknown as { y: number[]; customdata: string[][] }
+    expect(line('Showdown').y).toEqual([3, 3, 5, 5])
+    expect(line('Non-showdown').y).toEqual([0, -1, -1, -1])
+    expect(line('Net won (rebuilt)').y).toEqual([3, 2, 4, 4])
+    // A row says what the hand added only on the line the hand is in.
+    const thisHand = (name: string) => line(name).customdata.map(([hand]) => hand)
+    expect(thisHand('Showdown')).toEqual(['(this hand +3.00)', '', '(this hand +2.00)', '(this hand 0.00)'])
+    expect(thisHand('Non-showdown')).toEqual(['', '(this hand -1.00)', '', ''])
   })
 })
 

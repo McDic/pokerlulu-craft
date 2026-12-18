@@ -24,8 +24,10 @@
  *
  * One tooltip covers every line at the hovered hand (Plotly's "x unified" hover), so the gap
  * between two lines can be read off directly. That needs a point on every line at every hand:
- * the showdown and non-showdown lines carry the hands that are not theirs as flat steps. The
- * hand's date and stakes, shared by all lines, sit on an invisible line of their own at the top.
+ * the showdown and non-showdown lines carry the hands that are not theirs as flat steps, and say
+ * nothing about such a hand in their row. The hand's date and stakes, shared by all lines, head
+ * the tooltip from an invisible trace on a hidden axis of its own, so that it neither stretches
+ * the y axis nor counts as a line.
  */
 
 import type { Data, Layout, ScatterData } from 'plotly.js'
@@ -48,18 +50,21 @@ export interface Figure {
 interface Series {
   x: number[]
   y: number[]
-  /** For the tooltip: the raw amounts (this hand, running total), formatted later. */
-  custom: Array<[number, number]>
+  /**
+   * For the tooltip: the raw amounts (this hand, running total), formatted later. This hand is
+   * null where the hand is not in this line (a showdown hand, on the non-showdown line).
+   */
+  custom: Array<[number | null, number]>
   total: number
 }
 
 const emptySeries = (): Series => ({ x: [], y: [], custom: [], total: 0 })
 
-function add(series: Series, x: number, amount: number): void {
+function add(series: Series, x: number, amount: number, inLine = true): void {
   series.total += amount
   series.x.push(x)
   series.y.push(round(series.total))
-  series.custom.push([amount, series.total])
+  series.custom.push([inLine ? amount : null, series.total])
 }
 
 /**
@@ -113,8 +118,8 @@ export function buildProfitFigure(
     else if (view === 'showdown') {
       // Both lines step at every hand, the one the hand is not in by zero.
       const atShowdown = wentToShowdown(hand)
-      add(showdown, x, atShowdown ? n * scale : 0)
-      add(nonShowdown, x, atShowdown ? 0 : n * scale)
+      add(showdown, x, atShowdown ? n * scale : 0, atShowdown)
+      add(nonShowdown, x, atShowdown ? 0 : n * scale, !atShowdown)
     } else if (allIn) add(ev, x, (allIn.get(hand.id)?.ev ?? n) * scale)
   })
 
@@ -135,27 +140,40 @@ export function buildProfitFigure(
   const axisUnit = unit === 'chips' ? chipUnit(maxAbs, lang) : { scale: 1, suffix: '' }
 
   const scaled = (ys: number[]) => (axisUnit.scale === 1 ? ys : ys.map(v => v / axisUnit.scale))
-  // One row of the shared tooltip: the running total, then what this hand added to it.
+  // One row of the shared tooltip: the running total, then what this hand added to it, if the
+  // hand is in this line.
+  const thisHand = t('chart.profit.thisHand')
   const hover = (name: string) =>
-    `${name}:${narrow ? '<br>' : ' '}<b>%{customdata[1]} ${unitLabel}</b> ` +
-    `(${t('chart.profit.thisHand')} %{customdata[0]})<extra></extra>`
-  const line = (series: Series, name: string, style: ScatterData['line']): Data => ({
+    `${name}:${narrow ? '<br>' : ' '}<b>%{customdata[1]} ${unitLabel}</b> %{customdata[0]}<extra></extra>`
+  /**
+   * `uid` names the line to Plotly, so a line hidden from the legend stays hidden, and only that
+   * line, when the set of lines changes (the EV line arriving) or the unit does.
+   */
+  const line = (series: Series, uid: string, name: string, style: ScatterData['line']): Data => ({
     type: 'scatter',
     mode: 'lines',
+    uid,
     name,
     x: series.x,
     y: scaled(series.y),
-    customdata: series.custom.map(([hand, sum]) => [amount.format(hand), total.format(sum)]),
+    customdata: series.custom.map(([hand, sum]) => [
+      hand === null ? '' : `(${thisHand} ${amount.format(hand)})`,
+      total.format(sum),
+    ]),
     line: { width: 2, ...style },
     hovertemplate: hover(name),
   }) as Data
 
   const traces: Data[] = []
   if (net.x.length > 0) {
-    // Draws nothing and stays out of the legend; first, so its row heads the tooltip.
+    // Draws nothing and stays out of the legend; first, so its row heads the tooltip. On its own
+    // hidden axis (`yaxis2` below), since Plotly fits an axis to every trace on it, drawn or not:
+    // on the main one it would keep room for the net line after the legend hides it.
     traces.push({
       type: 'scatter',
       mode: 'none',
+      uid: 'context',
+      yaxis: 'y2',
       x: net.x,
       y: scaled(net.y),
       customdata: context,
@@ -166,22 +184,28 @@ export function buildProfitFigure(
   if (view === 'rake') {
     if (net.x.length > 0) {
       traces.push(
-        line(beforeRake, t('chart.profit.beforeRake'), { color: SERIES.beforeRake, width: 1.5, dash: 'dot' }),
-        line(net, t('chart.profit.net'), { color: SERIES.net })
+        line(beforeRake, 'beforeRake', t('chart.profit.beforeRake'), { color: SERIES.beforeRake, width: 1.5, dash: 'dot' }),
+        line(net, 'net', t('chart.profit.net'), { color: SERIES.net })
       )
     }
   } else if (view === 'showdown') {
     if (net.x.length > 0) {
       traces.push(
-        line(showdown, t('chart.profit.showdown'), { color: SERIES.showdown }),
-        line(nonShowdown, t('chart.profit.nonShowdown'), { color: SERIES.nonShowdown }),
-        line(net, t('chart.profit.net'), { color: SERIES.net })
+        line(showdown, 'showdown', t('chart.profit.showdown'), { color: SERIES.showdown }),
+        line(nonShowdown, 'nonShowdown', t('chart.profit.nonShowdown'), { color: SERIES.nonShowdown }),
+        line(net, 'net', t('chart.profit.net'), { color: SERIES.net })
       )
     }
   } else {
-    if (ev.x.length > 0) traces.push(line(ev, t('chart.profit.allInEv'), { color: SERIES.allInEv, dash: 'dot' }))
-    if (net.x.length > 0) traces.push(line(net, t('chart.profit.net'), { color: SERIES.net }))
+    if (ev.x.length > 0) traces.push(line(ev, 'ev', t('chart.profit.allInEv'), { color: SERIES.allInEv, dash: 'dot' }))
+    if (net.x.length > 0) traces.push(line(net, 'net', t('chart.profit.net'), { color: SERIES.net }))
   }
+  /** The lines drawn, the context trace aside. */
+  const lineCount = Math.max(0, traces.length - 1)
+
+  // The tooltip's title. Plotly 3.1+, not in @types/plotly.js yet; spread into the axis below, so
+  // the axis's other keys are still type-checked.
+  const unifiedTitle = { unifiedhovertitle: { text: `${t('chart.profit.hand')} %{x:,}` } }
 
   const layout: Partial<Layout> = {
     paper_bgcolor: 'rgba(0,0,0,0)',
@@ -198,7 +222,8 @@ export function buildProfitFigure(
       font: { color: CHROME.text, ...(narrow ? { size: 11 } : {}) },
     },
     // Legend clicks (hiding a line) survive a switch between bb and chips; another view starts
-    // afresh.
+    // afresh. Set, not left to Plotly, which would count the context trace as a second line.
+    showlegend: lineCount > 1,
     legend: { ...LEGEND_BELOW, uirevision: view },
     // Room for its title under the tick labels, now that the legend shares the bottom edge.
     xaxis: {
@@ -208,9 +233,8 @@ export function buildProfitFigure(
       automargin: true,
       spikecolor: CHROME.text,
       spikethickness: 1,
-      // The tooltip's title. (Plotly 3.1+, not in @types/plotly.js yet.)
-      unifiedhovertitle: { text: `${t('chart.profit.hand')} %{x:,}` },
-    } as Layout['xaxis'],
+      ...unifiedTitle,
+    },
     yaxis: {
       title: { text: unitLabel },
       gridcolor: CHROME.grid,
@@ -221,6 +245,8 @@ export function buildProfitFigure(
       // Room for the longest tick label, whatever the unit.
       automargin: true,
     },
+    // The context trace's: over the main one, never drawn, never zoomed.
+    yaxis2: { overlaying: 'y', visible: false, fixedrange: true },
   }
 
   const caption = [
