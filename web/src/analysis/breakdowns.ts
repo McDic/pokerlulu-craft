@@ -1,6 +1,6 @@
 /**
- * The hero's results split by one property of the hand: position, stake, pot size, day, hour or
- * starting-hand class.
+ * The hero's results split by one property of the hand: position, stake, pot size, day, hour,
+ * starting-hand class, or the kind of flop the hero saw (pot type, flop position).
  *
  * Rebuilt hands only, like every other number this tool stands behind.
  *
@@ -20,12 +20,23 @@
  */
 
 import type { HandHistory, Position } from '../format/handHistory'
-import { STREETS } from '../format/handHistory'
 import type { HeroHand } from './heroResults'
+import { FLOP_POSITIONS, flopSpot, POT_TYPES } from './postflop'
 import { HAND_CLASSES, handClass } from './startingHands'
 
-export type Dimension = 'position' | 'stake' | 'potSize' | 'day' | 'hour' | 'handClass'
-export const DIMENSIONS: readonly Dimension[] = ['position', 'stake', 'potSize', 'day', 'hour', 'handClass']
+// Kept here too, where the showdown view and the tests have always found it.
+export { wentToShowdown } from '../format/handHistory'
+
+export type Dimension = 'position' | 'stake' | 'potSize' | 'day' | 'hour' | 'handClass' | 'potType' | 'flopPosition'
+export const DIMENSIONS: readonly Dimension[] = [
+  'position', 'stake', 'potSize', 'day', 'hour', 'handClass', 'potType', 'flopPosition',
+]
+
+/**
+ * The group of the hands in which the hero saw no flop, in the pot type and flop position
+ * dimensions. It keeps every hand in the chart, so the groups add up to the whole result.
+ */
+export const NO_FLOP = 'noFlop'
 
 export type Measure = 'bb100' | 'totalBb'
 
@@ -33,7 +44,9 @@ export type Measure = 'bb100' | 'totalBb'
  * The measure each dimension opens in. Position, stake and hour ask "how well do I play there",
  * a rate. Pot size, day and hand class ask "where did my result come from", a total: per 100
  * hands, a few huge pots (or big pairs, which win far more per hand than anything else) would
- * dwarf every other bucket.
+ * dwarf every other bucket. Pot type and flop position are totals for the same reason: a 4-bet
+ * pot, or an all-in before the flop, moves far more per hand than a limped pot, so per 100 hands
+ * the small groups would stretch the axis past everything else.
  */
 export const DEFAULT_MEASURE: Record<Dimension, Measure> = {
   position: 'bb100',
@@ -42,6 +55,8 @@ export const DEFAULT_MEASURE: Record<Dimension, Measure> = {
   day: 'totalBb',
   hour: 'bb100',
   handClass: 'totalBb',
+  potType: 'totalBb',
+  flopPosition: 'totalBb',
 }
 
 export interface Group {
@@ -92,6 +107,10 @@ function keyOf(dimension: Dimension, { hand }: HeroHand): string {
       return String(new Date(hand.startedAt).getHours())
     case 'handClass':
       return handClass(hand.players.find(p => p.seat === hand.heroSeat)?.cards ?? null) ?? '?'
+    case 'potType':
+      return flopSpot(hand)?.potType ?? NO_FLOP
+    case 'flopPosition':
+      return flopSpot(hand)?.flopPosition ?? NO_FLOP
   }
 }
 
@@ -114,6 +133,12 @@ function compareKeys(dimension: Dimension): (a: string, b: string) => number {
         return i < 0 ? HAND_CLASSES.length : i
       }
       return (a, b) => index(a) - index(b)
+    }
+    case 'potType':
+    case 'flopPosition': {
+      // No flop first, then the groups in the postflop table's order.
+      const order: readonly string[] = [NO_FLOP, ...(dimension === 'potType' ? POT_TYPES : FLOP_POSITIONS)]
+      return (a, b) => order.indexOf(a) - order.indexOf(b)
     }
   }
 }
@@ -175,16 +200,4 @@ export function interval95(group: Group, measure: Measure): number | null {
   if (group.sdBb === null) return null
   const z = 1.96
   return measure === 'bb100' ? (z * group.sdBb * 100) / Math.sqrt(group.hands) : z * group.sdBb * Math.sqrt(group.hands)
-}
-
-/**
- * Whether the hero saw a showdown: still in at the end, with at least one opponent. All-ins
- * that were run out count; a hand that ended with everyone else folding, or with the hero
- * folding, does not.
- */
-export function wentToShowdown(hand: HandHistory): boolean {
-  const folded = new Set<number>()
-  for (const street of STREETS) for (const a of hand.streets[street]) if (a.kind === 'fold') folded.add(a.seat)
-  if (folded.has(hand.heroSeat)) return false
-  return hand.players.filter(p => !folded.has(p.seat)).length >= 2
 }

@@ -60,6 +60,8 @@ describe('App', () => {
 
     await waitFor(() => expect(screen.getByText('Preflop')).toBeTruthy())
     expect(plotted.some(p => p.data.some(d => d.type === 'heatmap'))).toBe(true)
+    await waitFor(() => expect(screen.getByText('Postflop')).toBeTruthy())
+    expect(screen.getByRole('rowheader', { name: 'All flops' })).toBeTruthy()
   })
 
   it('counts a zip dropped twice once', async () => {

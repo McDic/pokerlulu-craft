@@ -28,13 +28,17 @@ hands are never uploaded.
   settled separately, using only the cards that were shown), worked out in the browser with
   [Pokercraft Local](https://github.com/McDic/pokercraft-local)'s poker core compiled to
   WebAssembly.
-- **Results breakdown**: win rate and rake paid by position, stake, pot size, day, hour or
-  starting-hand class (Pokercraft Local's 15 classes), with 95% confidence intervals and a table
-  view. Every hand is counted in big blinds at its own stake, so a big stake never outweighs a
+- **Results breakdown**: win rate and rake paid by position, stake, pot size, day, hour,
+  starting-hand class (Pokercraft Local's 15 classes), pot type or flop position, with 95%
+  confidence intervals and a table view. Every hand is counted in big blinds at its own stake, so a big stake never outweighs a
   small one.
 - **Preflop**: VPIP, PFR, RFI, 3-bet and fold to 3-bet by position, each with its number of chances,
   and a 13×13 starting-hand grid of how often each hand was played, raised or opened, by position.
   Both can be narrowed to one table size (six players down to heads-up).
+- **Postflop**: WTSD, W$SD and WWSF over every flop you saw, and by pot type (limped,
+  single-raised, 3-bet, 4-bet or more), flop position (heads-up in or out of position, multiway,
+  all in preflop) and preflop role, each rate with its number of chances. The same table-size
+  filter as Preflop.
 - **Headline numbers**: hands, net, bb/100, rake paid, bb/100 before rake. The jackpot fee counts
   as a cost and is shown on its own; jackpots won are shown on their own and kept out of net and
   bb/100.

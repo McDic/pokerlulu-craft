@@ -151,3 +151,15 @@ export function playerAt(hand: HandHistory, seat: number | null): Player | undef
 export function resultAt(hand: HandHistory, seat: number | null): SeatResult | undefined {
   return seat === null ? undefined : hand.results.find(r => r.seat === seat)
 }
+
+/**
+ * Whether the hero saw a showdown: still in at the end, with at least one opponent. All-ins
+ * that were run out count; a hand that ended with everyone else folding, or with the hero
+ * folding, does not.
+ */
+export function wentToShowdown(hand: HandHistory): boolean {
+  const folded = new Set<number>()
+  for (const street of STREETS) for (const a of hand.streets[street]) if (a.kind === 'fold') folded.add(a.seat)
+  if (folded.has(hand.heroSeat)) return false
+  return hand.players.filter(p => !folded.has(p.seat)).length >= 2
+}
