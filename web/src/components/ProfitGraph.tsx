@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next'
 import type { HeroHand } from '../analysis/heroResults'
 import type { TranslationKey } from '../i18n'
 import { useAllInEv } from '../equity/useAllInEv'
-import { buildProfitFigure } from '../visualization/profitGraph'
-import type { ProfitUnit, ProfitView } from '../visualization/profitGraph'
+import { END_KEYS, buildProfitFigure } from '../visualization/profitGraph'
+import type { ProfitUnit, ProfitView, StreetRow } from '../visualization/profitGraph'
 import { PLOT_CONFIG } from '../visualization/plotConfig'
 import Plot from './plot'
 import { Segmented } from './Segmented'
@@ -14,6 +14,7 @@ const VIEW_KEYS: Record<ProfitView, TranslationKey> = {
   rake: 'chart.profit.view.rake',
   showdown: 'chart.profit.view.showdown',
   ev: 'chart.profit.view.ev',
+  streets: 'chart.profit.view.streets',
 }
 
 export function ProfitGraph({ heroes }: { heroes: HeroHand[] }) {
@@ -70,7 +71,7 @@ export function ProfitGraph({ heroes }: { heroes: HeroHand[] }) {
         <div className="controls">
           <Segmented
             label={t('chart.profit.view')}
-            options={['rake', 'showdown', 'ev'] as const}
+            options={['rake', 'showdown', 'ev', 'streets'] as const}
             value={view}
             onChange={setView}
             name={v => t(VIEW_KEYS[v])}
@@ -101,6 +102,80 @@ export function ProfitGraph({ heroes }: { heroes: HeroHand[] }) {
         useResizeHandler
         style={{ width: '100%', height: '480px' }}
       />
+      {figure.streets && <StreetTable rows={figure.streets} unit={unit} lang={lang} />}
     </section>
+  )
+}
+
+/** The by-street view as numbers: each street's hands and result, split into wins and folds. */
+function StreetTable({ rows, unit, lang }: { rows: StreetRow[]; unit: ProfitUnit; lang: string }) {
+  const { t } = useTranslation()
+  const int = new Intl.NumberFormat(lang)
+  const digits = unit === 'bb' ? 2 : 0
+  const amount = new Intl.NumberFormat(lang, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    signDisplay: 'exceptZero',
+  })
+  const unitLabel = unit === 'bb' ? t('unit.bb') : t('unit.chips')
+  const sum = (pick: (r: StreetRow) => number) => rows.reduce((s, r) => s + pick(r), 0)
+  const cells = (others: number, othersAmount: number, folded: number, foldedAmount: number) => (
+    <>
+      <td>{int.format(others)}</td>
+      <td>{amount.format(othersAmount)}</td>
+      <td>{int.format(folded)}</td>
+      <td>{amount.format(foldedAmount)}</td>
+      <td>{amount.format(othersAmount + foldedAmount)}</td>
+    </>
+  )
+  return (
+    <details className="table-view">
+      <summary>{t('chart.profit.table.show')}</summary>
+      <div className="table-scroll">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th scope="col" rowSpan={2}>
+                {t('chart.profit.table.endedOn')}
+              </th>
+              <th scope="colgroup" colSpan={2}>
+                {t('chart.profit.table.othersFolded')}
+              </th>
+              <th scope="colgroup" colSpan={2}>
+                {t('chart.profit.table.heroFolded')}
+              </th>
+              <th scope="col" rowSpan={2}>
+                {t('chart.profit.table.total')} ({unitLabel})
+              </th>
+            </tr>
+            <tr>
+              <th scope="col">{t('chart.profit.table.hands')}</th>
+              <th scope="col">{unitLabel}</th>
+              <th scope="col">{t('chart.profit.table.hands')}</th>
+              <th scope="col">{unitLabel}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={r.part}>
+                <th scope="row">{t(END_KEYS[r.part])}</th>
+                {cells(r.othersFolded.hands, r.othersFolded.amount, r.heroFolded.hands, r.heroFolded.amount)}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">{t('chart.profit.nonShowdown')}</th>
+              {cells(
+                sum(r => r.othersFolded.hands),
+                sum(r => r.othersFolded.amount),
+                sum(r => r.heroFolded.hands),
+                sum(r => r.heroFolded.amount)
+              )}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </details>
   )
 }

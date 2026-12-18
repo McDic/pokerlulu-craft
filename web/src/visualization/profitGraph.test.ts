@@ -136,6 +136,58 @@ describe('profit graph, showdown view', () => {
   })
 })
 
+describe('profit graph, by-street view', () => {
+  // Heads-up, the hero in seat 1 as the big blind and seat 2 on the button.
+  const players = [1, 2].map((seat): Player => ({ seat, name: `Player${seat}`, position: null, stack: 10_000, cards: null }))
+  const act = (seat: number, kind: Action['kind'], amount = 0): Action => ({ seat, kind, amount, total: amount, allIn: false })
+  const played = (id: string, net: number, streets: Partial<Record<'preflop' | 'flop' | 'turn' | 'river', Action[]>>): HeroHand => ({
+    ...entry(id, net),
+    hand: testHand({ id, players, streets: { preflop: [], flop: [], turn: [], river: [], ...streets } }),
+  })
+  const limped = [act(2, 'call', 50), act(1, 'check')]
+  const heroes = [
+    played('walk', 50, { preflop: [act(2, 'fold')] }),
+    played('blind', -100, { preflop: [act(2, 'raise', 300), act(1, 'fold')] }),
+    played('threeBet', 300, { preflop: [act(2, 'raise', 300), act(1, 'raise', 900), act(2, 'fold')] }),
+    played('showdown', 700, { preflop: limped }),
+    played('flopFold', -300, { preflop: limped, flop: [act(1, 'check'), act(2, 'bet', 200), act(1, 'fold')] }),
+    played('riverWin', 900, { preflop: limped, flop: [act(1, 'bet', 100), act(2, 'call', 100)], river: [act(1, 'bet', 600), act(2, 'fold')] }),
+  ]
+  type Line = { uid: string; y: number[]; customdata: string[][] }
+  const fig = buildProfitFigure(heroes, 'bb', i18n.t, 'streets')
+  const lines = fig.traces.slice(1) as unknown as Line[]
+  const line = (uid: string) => lines.find(l => l.uid === uid)!
+
+  it('draws a line per street, then the non-showdown line they add up to', () => {
+    expect(lines.map(l => l.uid)).toEqual(['end-blinds', 'end-preflop', 'end-flop', 'end-turn', 'end-river', 'nonShowdown'])
+    expect(line('end-blinds').y).toEqual([0.5, -0.5, -0.5, -0.5, -0.5, -0.5])
+    expect(line('end-preflop').y).toEqual([0, 0, 3, 3, 3, 3])
+    expect(line('end-flop').y).toEqual([0, 0, 0, 0, -3, -3])
+    expect(line('end-turn').y).toEqual([0, 0, 0, 0, 0, 0])
+    expect(line('end-river').y).toEqual([0, 0, 0, 0, 0, 9])
+    // The showdown hand is in none of them.
+    expect(line('nonShowdown').y).toEqual([0.5, -0.5, 2.5, 2.5, -0.5, 8.5])
+    const parts = lines.slice(0, 5)
+    line('nonShowdown').y.forEach((total, i) => expect(parts.reduce((s, l) => s + l.y[i], 0)).toBeCloseTo(total, 9))
+    // A row says what the hand added only on the line the hand is in.
+    expect(line('end-preflop').customdata.map(([hand]) => hand)).toEqual(['', '', '(this hand +3.00)', '', '', ''])
+    expect(fig.caption).toHaveLength(2)
+  })
+
+  it("splits each street's hands into the hero's folds and the pots everyone else folded", () => {
+    expect(fig.streets).toEqual([
+      { part: 'blinds', othersFolded: { hands: 1, amount: 0.5 }, heroFolded: { hands: 1, amount: -1 } },
+      { part: 'preflop', othersFolded: { hands: 1, amount: 3 }, heroFolded: { hands: 0, amount: 0 } },
+      { part: 'flop', othersFolded: { hands: 0, amount: 0 }, heroFolded: { hands: 1, amount: -3 } },
+      { part: 'turn', othersFolded: { hands: 0, amount: 0 }, heroFolded: { hands: 0, amount: 0 } },
+      { part: 'river', othersFolded: { hands: 1, amount: 9 }, heroFolded: { hands: 0, amount: 0 } },
+    ])
+    expect(buildProfitFigure(heroes, 'chips', i18n.t, 'streets').streets?.[4].othersFolded).toEqual({ hands: 1, amount: 900 })
+    // Only this view has the table.
+    expect(buildProfitFigure(heroes, 'bb', i18n.t, 'showdown').streets).toBeUndefined()
+  })
+})
+
 describe('chipUnit', () => {
   it.each([
     [187_654_321_000, 'en', 1e9, 'B'],

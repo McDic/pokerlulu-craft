@@ -21,7 +21,9 @@ hands are never uploaded.
   independent, so the rest still count.
 - **2-max tables are left out.** Two-handed pots at bigger tables still count.
 - **Profit graph**: cumulative result in bb or chips. The rake view adds a before-rake line. The
-  showdown view splits the result into hands taken to showdown and the rest. The all-in EV view
+  showdown view splits the result into hands taken to showdown and the rest. The by-street view
+  splits that rest by the street each hand ended on (blinds given up and walks apart from the
+  hands you played preflop), with a table of each street's folds and uncontested wins. The all-in EV view
   replaces every all-in with its expected value: exact equity over every runout (main and side pots
   settled separately, using only the cards that were shown), worked out in the browser with
   [Pokercraft Local](https://github.com/McDic/pokercraft-local)'s poker core compiled to

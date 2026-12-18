@@ -14,6 +14,11 @@
  * The all-in EV view replaces each all-in's result with its expected value (see
  * `analysis/allIn.ts`).
  *
+ * The by-street view splits the non-showdown line by the street each hand ended on (see
+ * `analysis/nonShowdown.ts`): blinds, preflop, flop, turn and river, which add up to it. It also
+ * returns, for its table, each part's hands and result split into the hero's folds and the pots
+ * everyone else folded to the hero.
+ *
  * The x axis is the hand count, not the date: a ring-game graph is about results per hand played,
  * and dates would squeeze a 2,000-hand evening into the same width as an idle week.
  *
@@ -34,17 +39,36 @@ import type { Data, Layout, ScatterData } from 'plotly.js'
 import type { AllInResult } from '../analysis/allIn'
 import { wentToShowdown } from '../analysis/breakdowns'
 import type { HeroHand } from '../analysis/heroResults'
-import type { Translate } from '../i18n'
-import { CHROME, SERIES } from './palette'
+import type { EndPart } from '../analysis/nonShowdown'
+import { END_PARTS, nonShowdownEnd } from '../analysis/nonShowdown'
+import type { Translate, TranslationKey } from '../i18n'
+import { CHROME, SERIES, STREET_ENDS } from './palette'
 import { LEGEND_BELOW } from './plotConfig'
 
 export type ProfitUnit = 'bb' | 'chips'
-export type ProfitView = 'rake' | 'showdown' | 'ev'
+export type ProfitView = 'rake' | 'showdown' | 'ev' | 'streets'
+
+/** Hands, and their summed result in the figure's unit. */
+export interface Tally {
+  hands: number
+  amount: number
+}
+
+/** One part of the by-street view, for its table. */
+export interface StreetRow {
+  part: EndPart
+  /** Everyone else folded and the hero took the pot (a walk, in the blinds row). */
+  othersFolded: Tally
+  /** The hero folded. */
+  heroFolded: Tally
+}
 
 export interface Figure {
   traces: Data[]
   layout: Partial<Layout>
   caption: string[]
+  /** The by-street view's parts, in street order; absent in the other views. */
+  streets?: StreetRow[]
 }
 
 interface Series {
@@ -103,6 +127,10 @@ export function buildProfitFigure(
   const showdown = emptySeries()
   const nonShowdown = emptySeries()
   const ev = emptySeries()
+  const parts = new Map<EndPart, Series>(END_PARTS.map(p => [p, emptySeries()]))
+  const rows = new Map<EndPart, StreetRow>(
+    END_PARTS.map(part => [part, { part, othersFolded: { hands: 0, amount: 0 }, heroFolded: { hands: 0, amount: 0 } }])
+  )
   /** For the tooltip's first row, by hand: when, and at what stakes. */
   const context: Array<[string, string]> = []
 
@@ -120,6 +148,17 @@ export function buildProfitFigure(
       const atShowdown = wentToShowdown(hand)
       add(showdown, x, atShowdown ? n * scale : 0, atShowdown)
       add(nonShowdown, x, atShowdown ? 0 : n * scale, !atShowdown)
+    } else if (view === 'streets') {
+      // Every line steps at every hand, as in the showdown view: by zero where the hand is not in it.
+      const end = nonShowdownEnd(hand)
+      const amount = end ? n * scale : 0
+      add(nonShowdown, x, amount, end !== null)
+      for (const [part, series] of parts) add(series, x, end?.part === part ? amount : 0, end?.part === part)
+      if (end) {
+        const tally = end.folded ? rows.get(end.part)!.heroFolded : rows.get(end.part)!.othersFolded
+        tally.hands++
+        tally.amount += amount
+      }
     } else if (allIn) add(ev, x, (allIn.get(hand.id)?.ev ?? n) * scale)
   })
 
@@ -133,7 +172,7 @@ export function buildProfitFigure(
     signDisplay: 'exceptZero',
   })
   const total = new Intl.NumberFormat(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits })
-  const all = [net, beforeRake, showdown, nonShowdown, ev]
+  const all = [net, beforeRake, showdown, nonShowdown, ev, ...parts.values()]
   // A loop, not Math.max(...): one argument per point overflows the call stack past ~100k hands.
   let maxAbs = 0
   for (const series of all) for (const y of series.y) maxAbs = Math.max(maxAbs, Math.abs(y))
@@ -196,6 +235,14 @@ export function buildProfitFigure(
         line(net, 'net', t('chart.profit.net'), { color: SERIES.net })
       )
     }
+  } else if (view === 'streets') {
+    if (net.x.length > 0) {
+      // The parts first and their sum last, as the showdown view puts its sum (net) last.
+      END_PARTS.forEach((part, i) =>
+        traces.push(line(parts.get(part)!, `end-${part}`, t(END_KEYS[part]), { color: STREET_ENDS[i] }))
+      )
+      traces.push(line(nonShowdown, 'nonShowdown', t('chart.profit.nonShowdown'), { color: SERIES.nonShowdown }))
+    }
   } else {
     if (ev.x.length > 0) traces.push(line(ev, 'ev', t('chart.profit.allInEv'), { color: SERIES.allInEv, dash: 'dot' }))
     if (net.x.length > 0) traces.push(line(net, 'net', t('chart.profit.net'), { color: SERIES.net }))
@@ -249,11 +296,21 @@ export function buildProfitFigure(
     yaxis2: { overlaying: 'y', visible: false, fixedrange: true },
   }
 
-  const caption = [
-    t(view === 'rake' ? 'chart.profit.caption' : view === 'showdown' ? 'chart.profit.captionShowdown' : 'chart.profit.captionEv'),
-  ]
-  return { traces, layout, caption }
+  const caption =
+    view === 'streets'
+      ? [t('chart.profit.captionStreets'), t('chart.profit.captionStreetsRead')]
+      : [t(view === 'rake' ? 'chart.profit.caption' : view === 'showdown' ? 'chart.profit.captionShowdown' : 'chart.profit.captionEv')]
+  return view === 'streets' ? { traces, layout, caption, streets: [...rows.values()] } : { traces, layout, caption }
 }
+
+/** The name of each part of the by-street view. */
+export const END_KEYS = {
+  blinds: 'chart.profit.end.blinds',
+  preflop: 'chart.profit.end.preflop',
+  flop: 'chart.profit.end.flop',
+  turn: 'chart.profit.end.turn',
+  river: 'chart.profit.end.river',
+} as const satisfies Record<EndPart, TranslationKey>
 
 function round(v: number): number {
   return Math.round(v * 100) / 100
