@@ -1,6 +1,7 @@
 /**
- * Results by position, stake, pot size, day, hour or hand class: a grouped bar chart and, beneath it, the same
- * numbers as a table — every value in the chart is readable without hovering.
+ * Results by position, stake, pot size, day, hour, hand class, pot type or flop position: a grouped
+ * bar chart and, beneath it, the same numbers as a table — every value in the chart is readable
+ * without hovering.
  */
 
 import { useMemo, useState } from 'react'
@@ -21,6 +22,8 @@ const DIMENSION_KEYS: Record<Dimension, TranslationKey> = {
   day: 'breakdown.dimension.day',
   hour: 'breakdown.dimension.hour',
   handClass: 'breakdown.dimension.handClass',
+  potType: 'breakdown.dimension.potType',
+  flopPosition: 'breakdown.dimension.flopPosition',
 }
 
 /** A second caption line for the dimensions that need one. */
@@ -29,6 +32,8 @@ const NOTE_KEYS: Partial<Record<Dimension, TranslationKey>> = {
   day: 'breakdown.note.time',
   hour: 'breakdown.note.time',
   handClass: 'breakdown.note.handClass',
+  potType: 'breakdown.note.potType',
+  flopPosition: 'breakdown.note.flopPosition',
 }
 
 export function Breakdowns({ heroes }: { heroes: HeroHand[] }) {

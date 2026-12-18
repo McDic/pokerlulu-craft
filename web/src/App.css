@@ -326,6 +326,39 @@ details.panel[open] > summary {
   font-size: 0.75rem;
   font-weight: 400;
 }
+
+/* Postflop section: every flop first, then one block of rows per grouping, under its name. */
+.postflop-table .postflop-all th,
+.postflop-table .postflop-all td {
+  font-weight: 600;
+}
+.postflop-table .group-head th {
+  padding-top: 0.9rem;
+  color: #aaa;
+  font-weight: 500;
+  text-align: left;
+}
+.postflop-table tbody tr:not(.group-head) th[scope='row'] {
+  font-weight: 400;
+}
+.postflop-table tbody:not(.postflop-all) tr:not(.group-head) th[scope='row'] {
+  padding-left: 1.5rem;
+}
+/* On a phone the five columns fit without scrolling sideways once the padding is narrower. */
+@media (max-width: 640px) {
+  .postflop-table th,
+  .postflop-table td {
+    padding-left: 0.4rem;
+    padding-right: 0.4rem;
+  }
+  .postflop-table tbody:not(.postflop-all) tr:not(.group-head) th[scope='row'] {
+    padding-left: 0.9rem;
+  }
+  /* Row names may take two lines, so the numbers keep their room. */
+  .postflop-table th[scope='row'] {
+    white-space: normal;
+  }
+}
 /* The starting-hand grids: one per position, three abreast (two rows at six-max), then two, then
    one. The breakpoints keep every grid at least as wide as a phone's single one (about 316px),
    desktop scrollbar included: three need 1120px of window, two need 800px. */

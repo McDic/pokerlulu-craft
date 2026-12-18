@@ -8,7 +8,8 @@
 
 import type { Data, Layout } from 'plotly.js'
 import type { Dimension, Group, Measure } from '../analysis/breakdowns'
-import { interval95, measured, POT_EDGES } from '../analysis/breakdowns'
+import { interval95, measured, NO_FLOP, POT_EDGES } from '../analysis/breakdowns'
+import type { FlopPosition, PotType } from '../analysis/postflop'
 import type { HandClass } from '../analysis/startingHands'
 import type { Translate } from '../i18n'
 import { CHROME, SERIES } from './palette'
@@ -51,6 +52,10 @@ export function groupLabel(dimension: Dimension, key: string, t: Translate, lang
       return t('breakdown.hourLabel', { hour: key.padStart(2, '0') })
     case 'handClass':
       return key === '?' ? t('breakdown.unknown') : t(`handClass.${key as HandClass}`)
+    case 'potType':
+      return key === NO_FLOP ? t('breakdown.noFlop') : t(`postflop.potType.${key as PotType}`)
+    case 'flopPosition':
+      return key === NO_FLOP ? t('breakdown.noFlop') : t(`postflop.flopPosition.${key as FlopPosition}`)
   }
 }
 

@@ -16,12 +16,11 @@ import { SEQUENTIAL } from '../visualization/palette'
 import { PLOT_CONFIG } from '../visualization/plotConfig'
 import Plot from './plot'
 import { Segmented } from './Segmented'
+import { TableSizeControl } from './TableSize'
+import { useTableSize } from './useTableSize'
 
 /** The grid neither zooms nor pans, so the modebar would only cover the cells. */
 const GRID_CONFIG = { ...PLOT_CONFIG, displayModeBar: false }
-
-/** Players dealt in, as a string for the control; `all` mixes every table size. */
-type TableSize = string
 
 /** The colours of 0% to 100%, as every grid paints them. */
 const SCALE_GRADIENT = `linear-gradient(to right, ${SEQUENTIAL.map(([at, colour]) => `${colour} ${at * 100}%`).join(', ')})`
@@ -33,17 +32,7 @@ export function Preflop({ heroes }: { heroes: HeroHand[] }) {
   const pct = new Intl.NumberFormat(lang, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
   const records = useMemo(() => preflopRecords(heroes.map(h => h.hand)), [heroes])
-  const sizes = useMemo(
-    () => [...new Set(records.map(r => r.players))].sort((a, b) => b - a).map(String),
-    [records]
-  )
-  const [size, setSize] = useState<TableSize>('all')
-  // A choice that no longer exists (another file loaded) falls back to every table.
-  const tableSize = sizes.includes(size) ? size : 'all'
-  const filtered = useMemo(
-    () => (tableSize === 'all' ? records : records.filter(r => String(r.players) === tableSize)),
-    [records, tableSize]
-  )
+  const { sizes, tableSize, setSize, filtered } = useTableSize(records)
   const rows = useMemo(() => countByPosition(filtered), [filtered])
   const total = useMemo(() => countRecords(filtered), [filtered])
 
@@ -74,9 +63,6 @@ export function Preflop({ heroes }: { heroes: HeroHand[] }) {
   const measureName = t(GRID_MEASURE_KEYS[measure])
   const wholePercent = new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 })
 
-  const sizeName = (s: TableSize) =>
-    s === 'all' ? t('preflop.players.all') : s === '2' ? t('preflop.players.headsUp') : t('preflop.players.n', { count: Number(s) })
-
   /** A rate, with the number of chances under it when they differ from the hands column. */
   const rateCell = (done: number, chances: number, showChances: boolean) => {
     const r = rate(done, chances)
@@ -104,13 +90,7 @@ export function Preflop({ heroes }: { heroes: HeroHand[] }) {
         <h2>{t('preflop.title')}</h2>
         {sizes.length > 1 && (
           <div className="controls">
-            <Segmented
-              label={t('preflop.players')}
-              options={['all', ...sizes]}
-              value={tableSize}
-              onChange={setSize}
-              name={sizeName}
-            />
+            <TableSizeControl sizes={sizes} value={tableSize} onChange={setSize} />
           </div>
         )}
       </div>
