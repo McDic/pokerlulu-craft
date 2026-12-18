@@ -176,19 +176,9 @@ export function buildProfitFigure(
     signDisplay: 'exceptZero',
   })
   const total = new Intl.NumberFormat(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits })
-  if (view === 'streets' && unit === 'bb') {
-    // Rounded one by one, the five parts could miss their sum by a cent; rounded together they
-    // add up to it at every hand, in the lines and in the tooltip. Chips are whole: exact already.
-    const lines = [...parts.values()]
-    nonShowdown.y.forEach((sum, i) => {
-      const cents = roundToSum(lines.map(series => series.custom[i][1]), sum)
-      lines.forEach((series, k) => {
-        series.y[i] = cents[k]
-        series.custom[i][1] = cents[k]
-      })
-      nonShowdown.custom[i][1] = sum
-    })
-  }
+  // Lines that split another between them are rounded together, so they add up to it to the cent.
+  if (view === 'streets' && unit === 'bb') roundTogether([...parts.values()], nonShowdown)
+  if (view === 'showdown' && unit === 'bb') roundTogether([showdown, nonShowdown], net)
   // The axis counts in the unit of the lines it draws: net is not drawn in the by-street view.
   const all = view === 'streets' ? [nonShowdown, ...parts.values()] : [net, beforeRake, showdown, nonShowdown, ev]
   // A loop, not Math.max(...): one argument per point overflows the call stack past ~100k hands.
@@ -332,6 +322,22 @@ export const END_KEYS = {
 
 function round(v: number): number {
   return Math.round(v * 100) / 100
+}
+
+/**
+ * Lines that split `whole` between them, rounded together: rounded one by one they could miss it
+ * by a cent (0.334 + 0.334 is 0.67, but 0.33 + 0.33 is 0.66); rounded together they add up to it at
+ * every hand, in the lines and in the tooltip. Only bb need it: chips are whole, exact already.
+ */
+function roundTogether(lines: readonly Series[], whole: Series): void {
+  whole.y.forEach((sum, i) => {
+    const cents = roundToSum(lines.map(series => series.custom[i][1]), sum)
+    lines.forEach((series, k) => {
+      series.y[i] = cents[k]
+      series.custom[i][1] = cents[k]
+    })
+    whole.custom[i][1] = sum
+  })
 }
 
 /**

@@ -134,6 +134,25 @@ describe('profit graph, showdown view', () => {
     expect(thisHand('Showdown')).toEqual(['(this hand +3.00)', '', '(this hand +2.00)', '(this hand 0.00)'])
     expect(thisHand('Non-showdown')).toEqual(['', '(this hand -1.00)', '', ''])
   })
+
+  it('rounds the two lines together, so they add up to the net line to the cent', () => {
+    // At 500/1,000, −334 is −0.334 bb: each line alone rounds to −0.33, but the net is −0.668, −0.67.
+    const players = [1, 2].map((seat): Player => ({ seat, name: `Player${seat}`, position: null, stack: 10_000, cards: null }))
+    const fold: Action = { seat: 1, kind: 'fold', amount: 0, total: 0, allIn: false }
+    const played = (id: string, showdown: boolean): HeroHand => ({
+      ...entry(id, -334),
+      hand: testHand({ id, sb: 500, bb: 1_000, players, streets: { preflop: showdown ? [] : [fold], flop: [], turn: [], river: [] } }),
+    })
+    const fig = buildProfitFigure([played('a', true), played('b', false)], 'bb', i18n.t, 'showdown')
+    const line = (name: string) => fig.traces.find(d => d.name === name) as unknown as { y: number[]; customdata: string[][] }
+    const net = line('Net won (rebuilt)').y
+    expect(net).toEqual([-0.33, -0.67])
+    line('Showdown').y.forEach((y, i) => expect(y + line('Non-showdown').y[i]).toBeCloseTo(net[i], 10))
+    // The tooltip's running totals are the drawn values.
+    const totals = (name: string) => line(name).customdata.map(row => row[1])
+    expect(totals('Net won (rebuilt)')).toEqual(['-0.33', '-0.67'])
+    expect(Number(totals('Showdown')[1]) + Number(totals('Non-showdown')[1])).toBeCloseTo(-0.67, 10)
+  })
 })
 
 describe('profit graph, by-street view', () => {
@@ -239,6 +258,12 @@ describe('roundToSum', () => {
     expect(roundToSum([0.333, 0.333, 0.334], 1)).toEqual([0.33, 0.33, 0.34])
     expect(roundToSum([0.29, 1.1, 0], 1.39)).toEqual([0.29, 1.1, 0])
     expect(roundToSum([], 0)).toEqual([])
+  })
+
+  it('gives a tie for the missing cent to the first part, and handles two parts and mixed signs', () => {
+    expect(roundToSum([-0.334, -0.334], -0.67)).toEqual([-0.33, -0.34])
+    expect(roundToSum([0.334, 0.334], 0.67)).toEqual([0.34, 0.33])
+    expect(roundToSum([1.005, 2.004, -0.009], 3)).toEqual([1.01, 2, -0.01])
   })
 })
 
