@@ -17,8 +17,7 @@
  * won takes at least 99% of them, after rake; lost, 1% or less; split, anything between (a chop, a
  * hand run twice and won once, a main pot and a side pot that went different ways).
  *
- * Pokercraft Local also gives a luck score (a z-score of the win count against the equities).
- * It needs a routine our equity module does not export yet, so it is left out here.
+ * The section also gives Pokercraft Local's luck score (`equity/luck.ts`).
  */
 
 import type { Data, Layout } from 'plotly.js'
@@ -211,5 +210,5 @@ export function buildAllInFigure(bands: EquityBands, t: Translate, lang: string,
 
 /** How to read the chart, one paragraph per line; shown before the figure is ready, too. */
 export function allInCaption(t: Translate): string[] {
-  return [t('chart.allIn.caption'), t('chart.allIn.captionPanels'), t('chart.allIn.captionOutcome')]
+  return [t('chart.allIn.caption'), t('chart.allIn.captionPanels'), t('chart.allIn.captionOutcome'), t('chart.allIn.captionLuck')]
 }

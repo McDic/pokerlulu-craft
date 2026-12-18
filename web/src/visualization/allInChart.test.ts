@@ -86,6 +86,6 @@ describe('buildAllInFigure', () => {
   it('marks where the won part should start: the diagonal from 100% down to 0%', () => {
     const [line] = figure.layout.shapes!
     expect(line).toMatchObject({ xref: 'x2', yref: 'y2', x0: 0, y0: 1, x1: 1, y1: 0 })
-    expect(figure.caption).toHaveLength(3)
+    expect(figure.caption).toHaveLength(4)
   })
 })

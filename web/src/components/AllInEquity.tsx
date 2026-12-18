@@ -7,9 +7,11 @@
  * does the work, and the other finds it done.
  */
 
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { HeroHand } from '../analysis/heroResults'
+import type { AllInResult } from '../analysis/allIn'
+import { computeLuckScore, upperTail } from '../equity/luck'
 import { useAllInEv } from '../equity/useAllInEv'
 import { allInCaption, bandAllIns, bandLabel, buildAllInFigure, OUTCOME_KEYS, OUTCOMES } from '../visualization/allInChart'
 import { PLOT_CONFIG } from '../visualization/plotConfig'
@@ -28,6 +30,7 @@ export function AllInEquity({ heroes }: { heroes: HeroHand[] }) {
   const results = allIn.status === 'done' ? allIn.results : null
   const bands = useMemo(() => (results ? bandAllIns(results.values()) : null), [results])
   const total = allIn.found.spots.length
+  const luck = useLuckScore(results)
   const figure = useMemo(
     () => (bands && total > 0 ? buildAllInFigure(bands, t, lang, narrow) : null),
     [bands, total, t, lang, narrow]
@@ -56,6 +59,11 @@ export function AllInEquity({ heroes }: { heroes: HeroHand[] }) {
         actual: dec.format(sum(bands.shareWon)),
       })
     )
+    if (luck === 'failed') notes.push(t('chart.allIn.luckFailed'))
+    else if (typeof luck === 'number') {
+      const score = new Intl.NumberFormat(lang, { signDisplay: 'exceptZero', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      notes.push(t('chart.allIn.luck', { score: score.format(luck), top: pct.format(upperTail(luck)) }))
+    }
   }
   if (allIn.found.unknown > 0) notes.push(t('chart.allIn.unknown', { count: allIn.found.unknown }))
 
@@ -125,4 +133,25 @@ export function AllInEquity({ heroes }: { heroes: HeroHand[] }) {
       )}
     </section>
   )
+}
+
+/**
+ * The luck score of these results (`equity/luck.ts`): undefined while it is being worked out or
+ * when there is nothing to score, 'failed' if the equity module would not load.
+ */
+function useLuckScore(results: ReadonlyMap<string, AllInResult> | null): number | 'failed' | undefined {
+  const [luck, setLuck] = useState<{ of: ReadonlyMap<string, AllInResult>; score: number | 'failed' | null } | null>(null)
+  useEffect(() => {
+    if (!results) return
+    let current = true
+    computeLuckScore(results.values()).then(
+      score => current && setLuck({ of: results, score }),
+      () => current && setLuck({ of: results, score: 'failed' })
+    )
+    return () => {
+      current = false
+    }
+  }, [results])
+  // A score worked out for other results (before a file was added) is not shown.
+  return luck && luck.of === results && luck.score !== null ? luck.score : undefined
 }

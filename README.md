@@ -42,7 +42,8 @@ hands are never uploaded.
 - **All-in equity**: every all-in that was run out with every hand shown, in 5% bands of your
   equity when the money went in, won, split or lost (a hand run twice and won once is a split):
   how many fell in each band, and how each band's results compare with what its equity promised.
-  It shares its equity calculation with the profit graph's all-in EV view, so whichever you open
+  Pokercraft Local's luck score sums it up: how far your all-ins ran from your equity, in standard
+  deviations. It shares its equity calculation with the profit graph's all-in EV view, so whichever you open
   first does the work.
 - **Headline numbers**: hands, net, bb/100, rake paid, bb/100 before rake. The jackpot fee counts
   as a cost and is shown on its own; jackpots won are shown on their own and kept out of net and
