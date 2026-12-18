@@ -64,7 +64,6 @@
   "chart.profit.beforeRake": "레이크 차감 전 (다시 계산)",
   "chart.profit.hand": "핸드",
   "chart.profit.thisHand": "이 핸드",
-  "chart.profit.total": "누적",
   "chart.profit.xaxis": "플레이한 핸드 수",
   "chart.profit.caption": "플레이한 모든 핸드에 걸친 누적 수익입니다. 실선은 핸드마다 팟 정산 내역으로 다시 계산한 값(레이크와 잭팟 적립금 차감 후)이며, 잭팟 당첨금은 들어 있지 않습니다. 점선은 내가 이긴 팟에서 떼어간 레이크를 되돌려 더한 값이라, 두 선의 차이가 레이크로 나간 금액입니다.",
   "chart.profit.view": "선",

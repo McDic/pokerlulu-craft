@@ -21,6 +21,13 @@
  * by the biggest stake. In chips, it is the plain running total of chips, drawn in the unit the
  * language writes large numbers in (억 in Korean, B in English) so the ticks stay short; the
  * tooltips give the exact count.
+ *
+ * One tooltip covers every line at the hovered hand (Plotly's "x unified" hover), so the gap
+ * between two lines can be read off directly. That needs a point on every line at every hand:
+ * the showdown and non-showdown lines carry the hands that are not theirs as flat steps, and say
+ * nothing about such a hand in their row. The hand's date and stakes, shared by all lines, head
+ * the tooltip from an invisible trace on a hidden axis of its own, so that it neither stretches
+ * the y axis nor counts as a line.
  */
 
 import type { Data, Layout, ScatterData } from 'plotly.js'
@@ -43,18 +50,21 @@ export interface Figure {
 interface Series {
   x: number[]
   y: number[]
-  /** For the tooltip: when, stakes, and the raw amounts (this hand, running total) to format. */
-  custom: Array<[string, string, number, number]>
+  /**
+   * For the tooltip: the raw amounts (this hand, running total), formatted later. This hand is
+   * null where the hand is not in this line (a showdown hand, on the non-showdown line).
+   */
+  custom: Array<[number | null, number]>
   total: number
 }
 
 const emptySeries = (): Series => ({ x: [], y: [], custom: [], total: 0 })
 
-function add(series: Series, x: number, amount: number, when: string, stakes: string): void {
+function add(series: Series, x: number, amount: number, inLine = true): void {
   series.total += amount
   series.x.push(x)
   series.y.push(round(series.total))
-  series.custom.push([when, stakes, amount, series.total])
+  series.custom.push([inLine ? amount : null, series.total])
 }
 
 /**
@@ -84,26 +94,33 @@ export function buildProfitFigure(
   view: ProfitView = 'rake',
   /** All-in EV by hand id, for the EV view; null while it is still being worked out. */
   allIn: ReadonlyMap<string, AllInResult> | null = null,
-  lang = 'en'
+  lang = 'en',
+  /** A phone: each tooltip row wraps after the line's name, so the tooltip fits the chart. */
+  narrow = false
 ): Figure {
   const net = emptySeries()
   const beforeRake = emptySeries()
   const showdown = emptySeries()
   const nonShowdown = emptySeries()
   const ev = emptySeries()
+  /** For the tooltip's first row, by hand: when, and at what stakes. */
+  const context: Array<[string, string]> = []
 
   // Stakes as the headline writes them (2500만/5000만, 25M/50M), dates in the page's language.
   const compact = new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: 2 })
   const stakesOf = (sb: number, bb: number) => `${compact.format(sb)}/${compact.format(bb)}`
   heroes.forEach(({ hand, net: n, rakePaid }, i) => {
     const x = i + 1
-    const when = new Date(hand.startedAt).toLocaleString(lang)
+    context.push([new Date(hand.startedAt).toLocaleString(lang), stakesOf(hand.sb, hand.bb)])
     const scale = unit === 'bb' ? (hand.bb > 0 ? 1 / hand.bb : 0) : 1
-    const stakes = stakesOf(hand.sb, hand.bb)
-    add(net, x, n * scale, when, stakes)
-    if (view === 'rake') add(beforeRake, x, (n + rakePaid) * scale, when, stakes)
-    else if (view === 'showdown') add(wentToShowdown(hand) ? showdown : nonShowdown, x, n * scale, when, stakes)
-    else if (allIn) add(ev, x, (allIn.get(hand.id)?.ev ?? n) * scale, when, stakes)
+    add(net, x, n * scale)
+    if (view === 'rake') add(beforeRake, x, (n + rakePaid) * scale)
+    else if (view === 'showdown') {
+      // Both lines step at every hand, the one the hand is not in by zero.
+      const atShowdown = wentToShowdown(hand)
+      add(showdown, x, atShowdown ? n * scale : 0, atShowdown)
+      add(nonShowdown, x, atShowdown ? 0 : n * scale, !atShowdown)
+    } else if (allIn) add(ev, x, (allIn.get(hand.id)?.ev ?? n) * scale)
   })
 
   const unitLabel = unit === 'bb' ? t('unit.bb') : t('unit.chips')
@@ -122,54 +139,102 @@ export function buildProfitFigure(
   for (const series of all) for (const y of series.y) maxAbs = Math.max(maxAbs, Math.abs(y))
   const axisUnit = unit === 'chips' ? chipUnit(maxAbs, lang) : { scale: 1, suffix: '' }
 
+  const scaled = (ys: number[]) => (axisUnit.scale === 1 ? ys : ys.map(v => v / axisUnit.scale))
+  // One row of the shared tooltip: the running total, then what this hand added to it, if the
+  // hand is in this line.
+  const thisHand = t('chart.profit.thisHand')
   const hover = (name: string) =>
-    `<b>${name}</b> · ${t('chart.profit.hand')} %{x:,}<br>%{customdata[0]} · %{customdata[1]}<br>` +
-    `${t('chart.profit.thisHand')}: %{customdata[2]} ${unitLabel}<br>` +
-    `${t('chart.profit.total')}: %{customdata[3]} ${unitLabel}<extra></extra>`
-  const line = (series: Series, name: string, style: ScatterData['line'], extra: Partial<ScatterData> = {}): Data => ({
+    `${name}:${narrow ? '<br>' : ' '}<b>%{customdata[1]} ${unitLabel}</b> %{customdata[0]}<extra></extra>`
+  /**
+   * `uid` names the line to Plotly, so a line hidden from the legend stays hidden, and only that
+   * line, when the set of lines changes (the EV line arriving) or the unit does.
+   */
+  const line = (series: Series, uid: string, name: string, style: ScatterData['line']): Data => ({
     type: 'scatter',
     mode: 'lines',
+    uid,
     name,
     x: series.x,
-    y: axisUnit.scale === 1 ? series.y : series.y.map(v => v / axisUnit.scale),
-    customdata: series.custom.map(([when, stakes, hand, sum]) => [when, stakes, amount.format(hand), total.format(sum)]),
+    y: scaled(series.y),
+    customdata: series.custom.map(([hand, sum]) => [
+      hand === null ? '' : `(${thisHand} ${amount.format(hand)})`,
+      total.format(sum),
+    ]),
     line: { width: 2, ...style },
     hovertemplate: hover(name),
-    ...extra,
   }) as Data
 
   const traces: Data[] = []
+  if (net.x.length > 0) {
+    // Draws nothing and stays out of the legend; first, so its row heads the tooltip. On its own
+    // hidden axis (`yaxis2` below), since Plotly fits an axis to every trace on it, drawn or not:
+    // on the main one it would keep room for the net line after the legend hides it.
+    traces.push({
+      type: 'scatter',
+      mode: 'none',
+      uid: 'context',
+      yaxis: 'y2',
+      x: net.x,
+      y: scaled(net.y),
+      customdata: context,
+      hovertemplate: '%{customdata[0]} · %{customdata[1]}<extra></extra>',
+      showlegend: false,
+    } as Data)
+  }
   if (view === 'rake') {
     if (net.x.length > 0) {
       traces.push(
-        line(beforeRake, t('chart.profit.beforeRake'), { color: SERIES.beforeRake, width: 1.5, dash: 'dot' }),
-        line(net, t('chart.profit.net'), { color: SERIES.net })
+        line(beforeRake, 'beforeRake', t('chart.profit.beforeRake'), { color: SERIES.beforeRake, width: 1.5, dash: 'dot' }),
+        line(net, 'net', t('chart.profit.net'), { color: SERIES.net })
       )
     }
   } else if (view === 'showdown') {
     if (net.x.length > 0) {
       traces.push(
-        line(showdown, t('chart.profit.showdown'), { color: SERIES.showdown }),
-        line(nonShowdown, t('chart.profit.nonShowdown'), { color: SERIES.nonShowdown }),
-        line(net, t('chart.profit.net'), { color: SERIES.net })
+        line(showdown, 'showdown', t('chart.profit.showdown'), { color: SERIES.showdown }),
+        line(nonShowdown, 'nonShowdown', t('chart.profit.nonShowdown'), { color: SERIES.nonShowdown }),
+        line(net, 'net', t('chart.profit.net'), { color: SERIES.net })
       )
     }
   } else {
-    if (ev.x.length > 0) traces.push(line(ev, t('chart.profit.allInEv'), { color: SERIES.allInEv, dash: 'dot' }))
-    if (net.x.length > 0) traces.push(line(net, t('chart.profit.net'), { color: SERIES.net }))
+    if (ev.x.length > 0) traces.push(line(ev, 'ev', t('chart.profit.allInEv'), { color: SERIES.allInEv, dash: 'dot' }))
+    if (net.x.length > 0) traces.push(line(net, 'net', t('chart.profit.net'), { color: SERIES.net }))
   }
+  /** The lines drawn, the context trace aside. */
+  const lineCount = Math.max(0, traces.length - 1)
+
+  // The tooltip's title. Plotly 3.1+, not in @types/plotly.js yet; spread into the axis below, so
+  // the axis's other keys are still type-checked.
+  const unifiedTitle = { unifiedhovertitle: { text: `${t('chart.profit.hand')} %{x:,}` } }
 
   const layout: Partial<Layout> = {
     paper_bgcolor: 'rgba(0,0,0,0)',
-    plot_bgcolor: 'rgba(0,0,0,0)',
+    // The panel's own colour rather than transparent: Plotly draws the hover guide over a stroke
+    // of this colour, which comes out white when there is none.
+    plot_bgcolor: CHROME.surface,
     font: { color: CHROME.text },
     margin: { l: 72, r: 16, t: 16, b: 48 },
-    hovermode: 'closest',
+    // Every line at the hovered hand in one tooltip, under a vertical guide.
+    hovermode: 'x unified',
+    hoverlabel: {
+      bgcolor: CHROME.surface,
+      bordercolor: CHROME.zero,
+      font: { color: CHROME.text, ...(narrow ? { size: 11 } : {}) },
+    },
     // Legend clicks (hiding a line) survive a switch between bb and chips; another view starts
-    // afresh.
+    // afresh. Set, not left to Plotly, which would count the context trace as a second line.
+    showlegend: lineCount > 1,
     legend: { ...LEGEND_BELOW, uirevision: view },
     // Room for its title under the tick labels, now that the legend shares the bottom edge.
-    xaxis: { title: { text: t('chart.profit.xaxis') }, gridcolor: CHROME.grid, zeroline: false, automargin: true },
+    xaxis: {
+      title: { text: t('chart.profit.xaxis') },
+      gridcolor: CHROME.grid,
+      zeroline: false,
+      automargin: true,
+      spikecolor: CHROME.text,
+      spikethickness: 1,
+      ...unifiedTitle,
+    },
     yaxis: {
       title: { text: unitLabel },
       gridcolor: CHROME.grid,
@@ -180,6 +245,8 @@ export function buildProfitFigure(
       // Room for the longest tick label, whatever the unit.
       automargin: true,
     },
+    // The context trace's: over the main one, never drawn, never zoomed.
+    yaxis2: { overlaying: 'y', visible: false, fixedrange: true },
   }
 
   const caption = [

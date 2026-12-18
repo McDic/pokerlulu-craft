@@ -8,6 +8,7 @@ import type { ProfitUnit, ProfitView } from '../visualization/profitGraph'
 import { PLOT_CONFIG } from '../visualization/plotConfig'
 import Plot from './plot'
 import { Segmented } from './Segmented'
+import { useNarrowScreen } from './useNarrowScreen'
 
 const VIEW_KEYS: Record<ProfitView, TranslationKey> = {
   rake: 'chart.profit.view.rake',
@@ -24,9 +25,10 @@ export function ProfitGraph({ heroes }: { heroes: HeroHand[] }) {
   const evResults = allIn.status === 'done' ? allIn.results : null
   // The language is a dependency on purpose: every label in the figure is translated.
   const lang = i18n.resolvedLanguage ?? 'en'
+  const narrow = useNarrowScreen()
   const figure = useMemo(
-    () => buildProfitFigure(heroes, unit, t, view, evResults, lang),
-    [heroes, unit, view, evResults, t, lang]
+    () => buildProfitFigure(heroes, unit, t, view, evResults, lang, narrow),
+    [heroes, unit, view, evResults, t, lang, narrow]
   )
   const signed = new Intl.NumberFormat(lang, { maximumFractionDigits: 1, signDisplay: 'exceptZero' })
   const int = new Intl.NumberFormat(lang)

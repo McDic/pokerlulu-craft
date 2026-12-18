@@ -34,6 +34,11 @@ export const SERIES = {
 } as const
 
 export const CHROME = {
+  /**
+   * The panel the charts sit on. Also the profit graph's plot area (Plotly backs its hover guide
+   * with this colour, white if transparent) and its tooltip, which covers several lines.
+   */
+  surface: '#1b1b1b',
   text: '#c3c2b7',
   grid: '#2c2c2a',
   zero: '#555',
