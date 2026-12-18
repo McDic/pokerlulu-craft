@@ -50,8 +50,8 @@ Seat 3: Player3 (small blind) folded before Flop
   `<name> won the <n> jackpot with four of a kind`.
 
 Load the zip as downloaded, or the `.txt` files inside it, or several zips at once. A hand that
-appears in more than one (zips overlapping in time) is counted once, by its hand id; a second copy
-must be the same text, or the import report says so.
+appears in more than one (zips overlapping in time) is counted once, by its hand id. If its copies
+differ, it is left out for safety (see Checks below) and the import report says so.
 
 ### Left out
 

@@ -7,7 +7,7 @@ import { FileLoader } from './components/FileLoader'
 import { Header } from './components/Header'
 import { HeadlineStats } from './components/HeadlineStats'
 import { ImportReport } from './components/ImportReport'
-import { buildDataset, mergeEntries } from './importer/dataset'
+import { buildDataset, mergeEntries, unidentifiedHands } from './importer/dataset'
 import type { FileReport, HandEntry } from './importer/loadFiles'
 import { loadFiles } from './importer/loadFiles'
 import type { ImportWarning } from './importer/warnings'
@@ -69,6 +69,11 @@ function App() {
   }, [])
 
   const data = useMemo(() => buildDataset(entries.values()), [entries])
+  // Hands left out, including those whose first line was unreadable, which have no entry.
+  const excluded = useMemo(
+    () => ({ ...data.excluded, failedChecks: data.excluded.failedChecks + unidentifiedHands(fileWarnings) }),
+    [data.excluded, fileWarnings]
+  )
   const warnings = useMemo(() => [...fileWarnings, ...data.warnings], [fileWarnings, data.warnings])
   const heroes = useMemo(() => heroHands(data.hands), [data.hands])
   const stats = useMemo(() => headline(heroes), [heroes])
@@ -83,11 +88,11 @@ function App() {
         lastImport={lastImport}
         onClear={onClear}
       />
-      <ImportReport files={files} warnings={warnings} excluded={data.excluded} heroes={data.heroes} />
+      <ImportReport files={files} warnings={warnings} excluded={excluded} heroes={data.heroes} />
 
       {heroes.length > 0 && (
         <ErrorBoundary labelKey="errorBoundary.label.results" resetKeys={[heroes]}>
-          <HeadlineStats stats={stats} leftOut={data.excluded.failedChecks} />
+          <HeadlineStats stats={stats} leftOut={excluded.failedChecks} />
           <Suspense fallback={<p className="panel note">{t('chart.loading')}</p>}>
             <ProfitGraph heroes={heroes} />
             <Breakdowns heroes={heroes} />

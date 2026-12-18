@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildDataset, mergeEntries } from './dataset'
+import { buildDataset, mergeEntries, unidentifiedHands } from './dataset'
 import { loadText } from './loadFiles'
 import { ENTRY_POST, JACKPOT, RUN_TWICE_SIDE_POT, SHOWDOWN, TWO_MAX, sessionFile } from '../test/sampleHands'
 
@@ -31,6 +31,16 @@ describe('mergeEntries', () => {
     expect(data.hands.map(h => h.id)).toEqual(['1000000000000000002'])
     expect(data.excluded.failedChecks).toBe(1)
     expect(data.warnings.map(w => w.code)).toEqual(['duplicateMismatch'])
+  })
+
+  it('counts new and repeated hands by what counts once the whole load is in', () => {
+    const changed = SHOWDOWN.replace('Player3: folds', 'Player3: folds ')
+    // One load: the differing copy comes after the first one was taken in as new.
+    const both = mergeEntries(new Map(), [...read('a.txt', SHOWDOWN, ENTRY_POST), ...read('b.txt', changed)])
+    expect(both).toMatchObject({ added: 1, duplicates: 0 })
+    // Two loads: the second leaves out a hand the first counted, and adds nothing.
+    const first = mergeEntries(new Map(), read('a.txt', SHOWDOWN, ENTRY_POST))
+    expect(mergeEntries(first.entries, read('b.txt', changed))).toMatchObject({ added: 0, duplicates: 0 })
   })
 
   it('does not count a hand that fails its checks as a new hand', () => {
@@ -73,5 +83,16 @@ describe('buildDataset', () => {
     expect(new Set(data.warnings.map(w => w.code))).toEqual(
       new Set(['potMismatch', 'payoutMismatch', 'unknownLine', 'heroNotFound', 'unloggedPayout'])
     )
+  })
+})
+
+describe('unidentifiedHands', () => {
+  it('counts hands whose first line could not be read, which have no entry', () => {
+    const headless = SHOWDOWN.replace(' KST', '')
+    const loaded = loadText('a.txt', sessionFile(headless, ENTRY_POST))
+    expect(loaded.entries).toHaveLength(1)
+    expect(unidentifiedHands(loaded.warnings)).toBe(1)
+    // A hand-level warning that names its hand is counted with the hand, not here.
+    expect(unidentifiedHands([{ code: 'handUnreadable', file: 'a.txt', handId: '1', detail: 'no summary' }])).toBe(0)
   })
 })

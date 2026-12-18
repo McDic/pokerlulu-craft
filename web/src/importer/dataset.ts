@@ -21,6 +21,15 @@ export type LeftOut =
   /** Its text could not be read in full, or failed a consistency check (`CONSISTENCY_CODES`). */
   | 'failedChecks'
 
+/**
+ * Hands Pokerlulu's text holds but no entry does: a hand whose first line could not be read has no
+ * id to keep it by, so all that is left of it is its `handUnreadable` warning in the file's
+ * warnings. Pass those warnings, already de-duplicated, to count such hands as left out too.
+ */
+export function unidentifiedHands(fileWarnings: readonly ImportWarning[]): number {
+  return fileWarnings.filter(w => w.code === 'handUnreadable' && w.handId === undefined).length
+}
+
 /** Whether a hand's numbers can be trusted: read in full, and every check passed. */
 export function passesChecks(entry: HandEntry): boolean {
   return entry.hand !== null && !entry.warnings.some(w => CONSISTENCY_CODES.includes(w.code))
@@ -46,16 +55,18 @@ export interface Merge {
  */
 export function mergeEntries(existing: ReadonlyMap<string, HandEntry>, incoming: readonly HandEntry[]): Merge {
   const entries = new Map(existing)
-  let added = 0
-  let duplicates = 0
+  // Ids this load brought in first, and one id per copy of a hand already there. Counted at the
+  // end: a later copy that differs can still leave out a hand an earlier one brought in.
+  const fresh = new Set<string>()
+  const repeats: string[] = []
   for (const entry of incoming) {
     const known = entries.get(entry.id)
     if (!known) {
       entries.set(entry.id, entry)
-      if (counts(entry)) added++
+      fresh.add(entry.id)
       continue
     }
-    if (counts(entry)) duplicates++
+    repeats.push(entry.id)
     if (known.text === entry.text) continue
     const warning: ImportWarning = {
       code: 'duplicateMismatch',
@@ -66,7 +77,8 @@ export function mergeEntries(existing: ReadonlyMap<string, HandEntry>, incoming:
     const same = (w: ImportWarning) => w.code === warning.code && w.file === warning.file && w.detail === warning.detail
     if (!known.warnings.some(same)) entries.set(entry.id, { ...known, warnings: [...known.warnings, warning] })
   }
-  return { entries, added, duplicates }
+  const countsNow = (id: string) => counts(entries.get(id)!)
+  return { entries, added: [...fresh].filter(countsNow).length, duplicates: repeats.filter(countsNow).length }
 }
 
 export interface HeroName {

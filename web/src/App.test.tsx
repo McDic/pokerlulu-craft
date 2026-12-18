@@ -114,4 +114,15 @@ describe('App', () => {
     expect(screen.getByText('+200')).toBeTruthy()
     expect(screen.getByText('last load: 1 new hands, 0 already loaded')).toBeTruthy()
   })
+
+  it('counts a hand whose first line could not be read among those left out', async () => {
+    const zip = new JSZip()
+    zip.file('홀덤 1_261201_2100.txt', sessionFile(SHOWDOWN.replace(' KST', ''), ENTRY_POST))
+    const bytes = await zip.generateAsync({ type: 'uint8array' })
+    render(<App />)
+    await load(new File([bytes as Uint8Array<ArrayBuffer>], 'PokerLulu.zip', { type: 'application/zip' }))
+    await waitFor(() => expect(screen.getByText('Headline numbers')).toBeTruthy())
+    expect(screen.getByText(/^Hands left out for safety: 1\./)).toBeTruthy()
+    expect(screen.getByText('left out for safety: 1 (see the import report)')).toBeTruthy()
+  })
 })
