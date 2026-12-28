@@ -1,10 +1,10 @@
 /**
  * Spreads equity spots over several workers, one per spare CPU core.
  *
- * Exact equity for a multiway preflop all-in takes a few seconds (1.7 million boards); everything
- * else takes milliseconds. Spots are handed out quickest first, each to whichever worker is free:
- * the count moves at once, and the few slow ones then run side by side on every worker instead of
- * queueing behind each other.
+ * Exact equity for a multiway preflop all-in takes about 50 ms (up to 1.7 million boards);
+ * everything else takes a millisecond or less. Spots are handed out quickest first, each to
+ * whichever worker is free: the count moves at once, and the few slow ones then run side by side
+ * on every worker instead of queueing behind each other.
  */
 
 import type { EquitySpot } from './engine'
