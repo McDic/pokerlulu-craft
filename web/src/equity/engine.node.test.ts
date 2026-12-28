@@ -8,6 +8,7 @@ import { resolve } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { EquityEngine } from './engine'
 import { createEngine } from './engine'
+import { potShares } from '../wasm/pokerlulu_equity'
 
 const WEB = resolve(__dirname, '../..')
 let engine: EquityEngine
@@ -51,5 +52,17 @@ describe('equity engine', () => {
 
   it('reports bad input instead of guessing', () => {
     expect(() => engine.shares({ hands: [['As', 'Ad'], ['As', 'Kd']], board: [], pots: [[0, 1]] })).toThrow()
+    // A player named twice in a pot would count as two winners of a tie.
+    const river = ['2c', '7h', '9d', 'Jc', '3s']
+    expect(() => engine.shares({ hands: [['As', 'Ad'], ['Ks', 'Kd']], board: river, pots: [[0, 0, 1]] })).toThrow(
+      /twice/
+    )
+  })
+
+  it('rejects pot sizes that overrun the eligible list, even past 32 bits', () => {
+    // 1 + 4294967295 wraps to 0 in 32-bit arithmetic: an error, not a crash of the module.
+    const hands = ['As', 'Ad', 'Ks', 'Kd']
+    expect(() => potShares(hands, ['2c', '7h', '9d', 'Jc'], [1, 4294967295], [0])).toThrow(/potSizes/)
+    expect(() => potShares(hands, ['2c', '7h', '9d', 'Jc'], [3], [0, 1])).toThrow(/potSizes/)
   })
 })

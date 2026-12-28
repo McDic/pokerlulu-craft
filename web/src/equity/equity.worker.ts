@@ -1,7 +1,7 @@
 /**
  * One equity worker: loads the WebAssembly module and the heads-up preflop table, then answers
  * spots one at a time. Several run side by side (see `pool.ts`); a multiway preflop spot keeps one
- * busy for a few seconds, so it must not block the page.
+ * busy for about 50 ms, and a file can hold many, so they must not block the page.
  */
 
 import type { EquityEngine, EquitySpot } from './engine'
