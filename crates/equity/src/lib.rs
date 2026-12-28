@@ -37,8 +37,9 @@ fn for_each_board(cards: &[u64], start: usize, k: usize, chosen: u64, visit: &mu
 /// For each pot, each player's expected share of it (0 to 1), over every possible runout.
 ///
 /// `hands[i]` is player `i`'s hole cards, `board` the community cards dealt so far (0 to 5), and
-/// `pots[p]` the indices of the players eligible for pot `p`. `result[p][i]` is player `i`'s
-/// expected share of pot `p`; ties split a pot equally; a player not eligible for a pot gets 0.
+/// `pots[p]` the indices of the players eligible for pot `p`, each named once. `result[p][i]` is
+/// player `i`'s expected share of pot `p`; ties split a pot equally; a player not eligible for a
+/// pot gets 0.
 ///
 /// Hands are ranked with Pokercraft Local's bit-mask evaluator (`HandStrength`), which only
 /// orders hands, and that is all a pot needs.
@@ -59,6 +60,10 @@ pub fn pot_shares(
         }
         if let Some(&i) = pot.iter().find(|&&i| i >= hands.len()) {
             return Err(format!("pot names player {i}, but there are {} hands", hands.len()));
+        }
+        // A player listed twice would be counted as two winners of a tie.
+        if let Some((_, &i)) = pot.iter().enumerate().find(|&(j, i)| pot[..j].contains(i)) {
+            return Err(format!("pot names player {i} twice"));
         }
     }
     let known: Vec<Card> = hands.iter().flat_map(|&(a, b)| [a, b]).chain(board.iter().copied()).collect();
@@ -134,10 +139,12 @@ pub fn pot_shares_js(
     let mut pots = Vec::with_capacity(pot_sizes.len());
     let mut at = 0usize;
     for &size in &pot_sizes {
-        let end = at + size as usize;
-        if end > eligible.len() {
-            return Err(JsValue::from_str("potSizes add up to more than eligible holds"));
-        }
+        // Checked: `usize` is 32 bits on wasm32, where a huge size would wrap `at + size` around
+        // to a small number and slip past the bounds check.
+        let end = at
+            .checked_add(size as usize)
+            .filter(|&end| end <= eligible.len())
+            .ok_or_else(|| JsValue::from_str("potSizes add up to more than eligible holds"))?;
         pots.push(eligible[at..end].iter().map(|&i| i as usize).collect());
         at = end;
     }
@@ -221,6 +228,15 @@ mod tests {
     }
 
     #[test]
+    fn rejects_a_player_named_twice_in_a_pot() {
+        // Counted twice, player 0 would make a three-way tie of a two-player pot.
+        let hands = [hand("2c", "3d"), hand("4h", "5c")];
+        let royal = board(&["Ts", "Js", "Qs", "Ks", "As"]);
+        assert!(pot_shares(&hands, &royal, &[vec![0, 0, 1]]).is_err());
+        assert!(pot_shares(&hands, &royal, &[vec![0, 1], vec![1, 1]]).is_err());
+    }
+
+    #[test]
     fn rejects_more_hands_than_the_deck_can_deal_a_board_to() {
         let deck = Card::all();
         let hands: Vec<_> = (0..24).map(|p| (deck[2 * p], deck[2 * p + 1])).collect();
@@ -250,8 +266,13 @@ mod tests {
     }
 
     /// The settlement this crate had before the bit-mask evaluator: every runout through
-    /// `HandRank::find_best5`, ties split by adding up fractions.
-    fn pot_shares_by_hand_rank(hands: &[(Card, Card)], board: &[Card], pots: &[Vec<usize>]) -> Vec<Vec<f64>> {
+    /// `HandRank::find_best5`, ties split by adding up fractions. Also returns how many times a
+    /// pot was tied between two players, and between three or more.
+    fn pot_shares_by_hand_rank(
+        hands: &[(Card, Card)],
+        board: &[Card],
+        pots: &[Vec<usize>],
+    ) -> (Vec<Vec<f64>>, [u64; 2]) {
         use pokercraft_core::utils::FixedSizedCombinationIterator;
         use pokercraft_core::HandRank;
 
@@ -259,6 +280,7 @@ mod tests {
         let deck: Vec<Card> = Card::all().into_iter().filter(|c| !known.contains(c)).collect();
         let mut sums = vec![vec![0.0; hands.len()]; pots.len()];
         let mut boards = 0;
+        let mut ties = [0u64; 2];
         let mut settle = |rest: &[Card]| {
             let mut seven = [Card::default(); 7];
             seven[..board.len()].copy_from_slice(board);
@@ -273,10 +295,13 @@ mod tests {
                 .collect();
             for (p, pot) in pots.iter().enumerate() {
                 let best = pot.iter().map(|&i| ranks[i]).max().unwrap();
-                let winners = pot.iter().filter(|&&i| ranks[i] == best).count() as f64;
+                let winners = pot.iter().filter(|&&i| ranks[i] == best).count();
+                if winners >= 2 {
+                    ties[(winners - 2).min(1)] += 1;
+                }
                 for &i in pot {
                     if ranks[i] == best {
-                        sums[p][i] += 1.0 / winners;
+                        sums[p][i] += 1.0 / winners as f64;
                     }
                 }
             }
@@ -287,7 +312,8 @@ mod tests {
             2 => FixedSizedCombinationIterator::<Card, 2>::new(deck.into_iter()).for_each(|c| settle(&c)),
             _ => panic!("give a flop or a turn"),
         }
-        sums.into_iter().map(|row| row.into_iter().map(|s| s / boards as f64).collect()).collect()
+        let shares = sums.into_iter().map(|row| row.into_iter().map(|s| s / boards as f64).collect()).collect();
+        (shares, ties)
     }
 
     /// Hole cards, board and pots, as text and player indices.
@@ -295,8 +321,8 @@ mod tests {
 
     #[test]
     fn multiway_side_pots_match_the_hand_rank_settlement() {
-        let spots: [Spot; 5] = [
-            // Two players hold the same ranks, so ties are common.
+        let spots: [Spot; 7] = [
+            // Two players hold the same ranks: most runouts chop the side pot, many the main pot.
             (&[("As", "Kd"), ("Ah", "Kc"), ("8s", "8d")], &["Qc", "7d", "2s"], &[&[0, 1, 2], &[0, 1]]),
             (
                 &[("Ah", "Kh"), ("Qs", "Qd"), ("Jc", "Tc"), ("9s", "9h")],
@@ -313,18 +339,31 @@ mod tests {
                 &["8h", "7d", "2c"],
                 &[&[0, 1, 2, 3, 4, 5], &[1, 2, 3, 4, 5], &[3, 5]],
             ),
-            // A board that pairs on many runouts: full houses, counterfeits and chops.
+            // The tens already hold a full house: only quads or a bigger full house beat it, and the
+            // one runout that gives both aces a full house chops between them.
             (&[("Ac", "3d"), ("Ad", "4c"), ("Th", "Tc")], &["Ts", "3c", "3h"], &[&[0, 1, 2], &[0, 1]]),
+            // The ace-high hands differ only in their low kicker, which the board outplays on most
+            // runouts: three-way chops of the main pot, two-way chops of the side pot.
+            (&[("Ac", "4d"), ("Ah", "5c"), ("As", "6h")], &["Ts", "Jh", "Qd"], &[&[0, 1, 2], &[0, 1]]),
+            // A double-paired turn: a ten gives the sixes the best full house, while a three makes
+            // threes full of tens for everyone, counterfeiting both pocket pairs.
+            (&[("5c", "5d"), ("6h", "6d"), ("Ah", "2c")], &["Ts", "Tc", "3h", "3s"], &[&[0, 1, 2], &[0, 1]]),
         ];
+        let mut all_ties = [0u64; 2];
         for (hands, board_cards, pots) in spots {
             let hands: Vec<_> = hands.iter().map(|&(a, b)| hand(a, b)).collect();
             let board_cards = board(board_cards);
             let pots: Vec<Vec<usize>> = pots.iter().map(|p| p.to_vec()).collect();
             let fast = pot_shares(&hands, &board_cards, &pots).unwrap();
-            let reference = pot_shares_by_hand_rank(&hands, &board_cards, &pots);
+            let (reference, ties) = pot_shares_by_hand_rank(&hands, &board_cards, &pots);
+            let shape = |rows: &[Vec<f64>]| rows.iter().map(Vec::len).collect::<Vec<_>>();
+            assert_eq!(shape(&fast), shape(&reference));
             for (f, r) in fast.iter().flatten().zip(reference.iter().flatten()) {
                 assert!((f - r).abs() < 1e-12, "{fast:?} vs {reference:?}");
             }
+            all_ties = [all_ties[0] + ties[0], all_ties[1] + ties[1]];
         }
+        // The spots must keep testing how ties are split, two ways and three ways.
+        assert!(all_ties[0] > 0 && all_ties[1] > 0, "{all_ties:?}");
     }
 }
